@@ -32,7 +32,6 @@ import {
   setConfiguredEndpoints,
   setDiscoveredEndpoints,
 } from '../state/connection';
-import { adoptLegacyContinueWatching } from '../state/continueWatchingMigration';
 import { DownloadStore } from '../state/downloads';
 import { Connectivity } from '../state/connectivity';
 import { OfflineLibrary } from '../api/offlineLibrary';
@@ -63,15 +62,19 @@ clientStore.removeItem('macha-session');
 // the ledger's once-only orphan snapshot must outlive them.
 const sessionLedger = new SessionLedger(clientStore);
 
-export interface MachaServices {
+/** Core's stores that belong to the signed-in account, not the device. */
+interface AccountStores {
+  continueWatching: ContinueWatchingStore;
+  queue: PlaybackQueueStore;
+  playlists: PlaylistStore;
+}
+
+export interface MachaServices extends AccountStores {
   registry: EndpointRegistry;
   auth: AuthenticatedFetch;
   media: MediaApi;
   playback: ClusterPlaybackApi;
   status: ClusterStatusRouter;
-  continueWatching: ContinueWatchingStore;
-  queue: PlaybackQueueStore;
-  playlists: PlaylistStore;
   musicLibrary: MusicLibraryStore;
   users: ClusterUsersApi;
   downloads: DownloadStore;
@@ -187,14 +190,11 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     return () => sessions.stop();
   }, [hydrated, endpoints, registry, router, sessions]);
 
-  const services = useMemo<MachaServices>(() => {
+  const services = useMemo<Omit<MachaServices, keyof AccountStores>>(() => {
     const auth = sessions;
     const catalogue = new ClusterCatalogueApi(router, auth);
     const playbackApi = new ClusterPlaybackApi(router, auth, sessionLedger);
     const downloads = new DownloadStore(clientId || 'anonymous');
-    const continueWatching = new ContinueWatchingStore(clientId || 'anonymous');
-    // No-op once the store has anything, so it cannot resurrect cleared history.
-    adoptLegacyContinueWatching(continueWatching, clientId || 'anonymous');
     const mediaApi = new MediaApi(catalogue, new OfflineLibrary(downloads), connectivity, () =>
       mayRequestMedia(accessRef.current),
     );
@@ -204,9 +204,6 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       media: mediaApi,
       playback: playbackApi,
       status: new ClusterStatusRouter(router, auth),
-      continueWatching,
-      queue: new PlaybackQueueStore(clientId || 'anonymous'),
-      playlists: new PlaylistStore(clientId || 'anonymous'),
       musicLibrary: new MusicLibraryStore(clientId || 'anonymous'),
       users: new ClusterUsersApi(router, auth),
       downloads,
@@ -217,6 +214,31 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     // `generation` is deliberate: reconfiguring must hand screens fresh services.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registry, router, sessions, connectivity, clientId, generation]);
+
+  /**
+   * The account the per-account stores are keyed by; undefined is none. Read
+   * only once core is ready, so a restart of the lifecycle keeps the last answer.
+   */
+  const [username, setUsername] = useState<string>();
+  useEffect(() => {
+    const read = () => {
+      if (sessions.isReady) setUsername(sessions.username);
+    };
+    read();
+    return sessions.subscribe(read);
+  }, [sessions]);
+
+  // Apart from `services`, so a sign-in does not rebuild the download manager.
+  const accountStores = useMemo<AccountStores>(() => {
+    const client = clientId || 'anonymous';
+    return {
+      continueWatching: new ContinueWatchingStore(client, username),
+      queue: new PlaybackQueueStore(client, username),
+      playlists: new PlaylistStore(client, username),
+    };
+    // `generation` for the same reason as above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId, username, generation]);
 
   // Close sessions a killed process left open, once the registry is seeded (core
   // finds each session's node from its id, so the node must be registered).
@@ -356,9 +378,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * The session lifecycle as three separate facts. `settled` is core's
-   * `isReady` (minted or gave up); before it nothing else is evidence, since a
-   * request after a failed mint goes out tokenless and its 401 looks like a
-   * refusal. Only `mintRefused` means a node said no.
+   * `isReady` (minted or gave up); before it nothing else is evidence. Only `mintRefused` means a node said no.
    */
   const [sessionFacts, setSessionFacts] = useState({ settled: false, hasToken: false, mintRefused: false });
 
@@ -451,8 +471,8 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   }, [refreshAccount, sessions]);
 
   const value = useMemo<MachaContextValue>(
-    () => ({ ...services, hydrated, endpoints, configure, generation, account, access, problems, refreshAccount, signIn, signOut }),
-    [services, hydrated, endpoints, configure, generation, account, access, problems, refreshAccount, signIn, signOut],
+    () => ({ ...services, ...accountStores, hydrated, endpoints, configure, generation, account, access, problems, refreshAccount, signIn, signOut }),
+    [services, accountStores, hydrated, endpoints, configure, generation, account, access, problems, refreshAccount, signIn, signOut],
   );
 
   return <MachaContext.Provider value={value}>{children}</MachaContext.Provider>;

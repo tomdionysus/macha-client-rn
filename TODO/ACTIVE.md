@@ -8,10 +8,8 @@ Ranked P1 (do next) down to P3. There is no P0. **An inherited claim is not
 evidence**: where a peer's claim was checked against source or a device, it
 says so; where it was taken on trust, it says that too.
 
-**Last rationalised 2026-10-04, for a session starting cold after a `/clear`.**
-Everything finished is in COMPLETED under its date; the newest entries are
-2026-10-01 to 2026-10-04 (web-matching, seek, 0.13.0, comments,
-availability).
+**Last rationalised 2026-12-22.** Everything finished is in COMPLETED under
+its date; the newest entry is 0.14.1 (2026-11-01, on the Samsung 2026-11-21).
 
 ---
 
@@ -23,69 +21,94 @@ The object-ledger experiment closed on 2026-10-06 (Tom, across every
 project): `experiment/object-ledger` was fast-forwarded into `develop` and
 deleted. Work on `develop`; `main` only for a release, at Tom's word.
 
-### Resume here, after a `/clear`
+### Resume here
 
-1. Read *Start here*, then *Open, in order*.
-2. `git branch --show-current` is `develop`; `git status
-   --short` shows only `.claude/settings.json`, `CLAUDE.local.md` and
-   `basemind.toml`, none of which are this work.
-3. `test -L node_modules/@machafoundation/core` succeeds (the branch is on
-   the core link).
-4. Core moves several times a day: `git -C ../macha-ts log --oneline -1`,
-   `(cd ../macha-ts && npm run -s dist:hash)`, `npx tsc --noEmit -p .
-   >/dev/null; echo $?` (the exit code, never a grep), `npx vitest run`.
-   When searching core's `dist`, search it whole: `grep -rl ... | head`
-   once hid the answer under `dist/cluster/`.
-5. `adb mdns services` for the phones, then *Driving the phone* before any
-   tap.
-6. `ListAgents` for the peers. Act on a peer's news only after reading core's
-   source or `dist`, never on the message alone. **Commit in one step, read
-   the id off git's output, and only then message a peer quoting it**, never
-   in the same parallel batch (memory *never-guess-commit-ids*; broken twice
-   on 2026-10-03/04).
-7. **Push only when Tom says "push" in that message** (memory *never-push*);
-   otherwise hand him `git push origin develop`.
+**In progress: core 0.24.0 and the X2 root, built and installed, not committed.**
+Tom asked (2026-12-17) for a build that works with macnessa as it runs today;
+the 2026-12-16 stop is lifted for every project (Tom, relayed by the Lir
+coordinator 2026-12-22: tests red first; no store submissions, accounts or
+deploys without his word).
 
-### Where things stand (checked 2026-10-04)
+- **Installed** as `0.14.1-core0.24` (versionCode 1401) on the A85 `...5410`
+  (2026-12-17) and the S23 (2026-12-21). APK:
+  `~/.cache/macha-rn-release/0.14.1-core0.24.apk`, sha256 `ec0a5c62...`.
+  On the A85 against macnessa 0.97.2: 3 of 3 nodes, saved sign-in accepted,
+  films and TV listed. The S23 waits on Tom entering
+  `https://macnessa.macha.network` and signing in.
+- **Gates on the working tree (2026-12-22):** typecheck clean, 417 tests,
+  version:check. Shown red first: against `3d1113c` the new format, labels
+  and plugin tests fail; with the plugin's cleartext line removed, its
+  cleartext test fails. `plugins/*.test.mjs` is in vitest's include (Node code,
+  no Node types in the app's tsconfig). `errors.test.ts`'s refusal case is a
+  guard, green on the old code too, since `errors.ts` did not change.
+- **Next, on Tom's word:** commit on `develop`, then release 0.14.2, since
+  0.14.1 lacks X2 and should fail on any phone whose store lacks it.
+- **Not checked on a device:** playback, sign-out and sign-in, whether old
+  Continue Watching moved to the account.
 
-- **`develop`** (was `experiment/object-ledger`): the last code commit is `55b7552`.
-  Everything after `origin/experiment/object-ledger` (`4bc1943`) is local:
-  the availability markers and the TODO records. Version 0.13.1
-  (`versionCode 1301`), untagged, on the core link. Typecheck clean, **410
-  tests** (2026-10-04, core `22e0620`).
-- **`main` is `8f95141`, tagged `0.13.0`**, on published core `^0.21.0`, the
-  newest on npm. **`develop` is `bf9a0e1`** (0.13.0 relinked). Both pushed
-  and both behind the experiment branch, by Tom's rule.
-- **The phones:** the A85 `...5410` runs 0.13.1 from `55b7552` (installed
-  2026-10-04 00:38). The A85 `...5398` runs the 2026-10-01 experiment build
-  (0.12.0 label) and was off wireless debugging when 0.13.1 was installed.
-  Panel 720x1612; decoders AVC, HEVC and VP9 to 1920x1080, AV1 to 1280x720.
-- **The server:** 0.82.0 (files, file availability) is live by its own
-  notice; 0.83.0 (item availability, the `unavailable` code) and 0.84.0
-  (availability kept across restarts, `unknown` rare) were announced and not
-  known deployed. Ask the server what is live before measuring.
-  **fi-1** (`http://10.0.0.50:7438`) holds little of the library and fetches
-  from **gbni-1** (`https://macnessa.macha.network`) over the WAN, so its
-  transcode starts can overrun core's budget; core walks to macnessa.
+**Every session:**
+
+- `develop` is the branch; `.claude/settings.json` and `CLAUDE.local.md` are
+  not this work. `test -L node_modules/@machafoundation/core` succeeds.
+- Core moves often: `git -C ../macha-ts log --oneline -1`, `(cd ../macha-ts &&
+  npm run -s dist:hash)`, then typecheck by exit code and `npx vitest run`.
+- `adb mdns services` for the phones, then *Driving the phone* before any tap.
+- Act on a peer's news only after reading core's source or `dist`. Commit,
+  read the id off git's output, and only then quote it to a peer.
+- **Push only when Tom says "push" in that message** (memory *never-push*).
+
+### Where things stand (checked 2026-12-17)
+
+- **`develop` is `3d1113c`**, level with origin, on the core link. **`main` is
+  `991a4c9`, tagged `0.14.1`**, on published core 0.22.0.
+- **Core on npm:** 0.24.0 (2026-12-02). Breaking for this client: stores keyed
+  by account, `SessionRefusedError`, and 0.23.0's nullable `ByteUsage`.
+- **The server:** macnessa answers 0.97.2 (`/api/v1/health`, 2026-12-17) and
+  refuses guest sessions (403 `anonymous_disabled`). Session renewal and
+  `remux_unavailable` need 0.98.0, which core handles when it arrives.
+  **fi-1** (`http://10.0.0.50:7438`) held little of the library and fetched
+  from **gbni-1** (`https://macnessa.macha.network`) over the WAN when last
+  measured, so its transcode starts could overrun core's budget.
+- **The phones:** see *Devices*.
 - **Lost data:** *The Cannonball Run*, *28 Days Later*, *Event Horizon*,
   *GoodFellas*, *Cowboys & Aliens* and *Dark* S01E06 past 46 minutes are
-  missing extents. Once 0.83.0 is live they should carry a partial or
-  unavailable marker; do not test against them expecting playback.
+  missing extents. They should carry a partial or unavailable marker; do not test against them expecting playback.
 - **Never run `npm run lint`**: `expo lint` installs ESLint into
   `package.json` unasked.
 - **The laws are `docs/principles-and-laws.md`**: 1 control, 2 viewer, 3
   loader, 4 foot. Citations must match its text (AGENTS.md).
 
+### Decisions
+
+- **2026-12-17: the Android app carries ISRG Root X2**
+  (`plugins/withMachaTrustAnchors.js`). The nodes serve an all-ECDSA chain
+  ending at X2, and Android 12's system store on the A85 has only X1. Measured:
+  the same code reached 0 of 3 nodes without it and 3 of 3 with it. The
+  network security config must permit cleartext itself, or plain HTTP nodes
+  stop working. That keeps cleartext to any host, as before: node addresses
+  are typed at run time and the config cannot name a LAN range. The
+  coordinator accepted it on 2026-12-22. Narrowing it (HTTPS only, or private
+  addresses only) is an open product question for Tom.
+- **2026-12-22, relayed from Tom by the coordinator: commit, then 0.14.2.**
+  0.14.2 ships only after playback, sign-out and sign-in pass on both phones,
+  and once LLMS.yaml is updated. The commit waits on Tom's own word in this
+  session.
+- **2026-12-17: this client's `macha.progress.v1` migration is deleted.** It
+  copied one device-wide history into any empty store, so with per-account
+  stores every new account would have received it. Core moves its own old key to
+  the first named account, once; Macha has not shipped, so nobody else is left.
+- **2026-12-17: search does not offer Books.** There is no reader here.
+- **2026-12-17: the play queue is cleared when the account has none saved**, so
+  one account's queue does not stay on screen for the next.
+
 ### Open, in order
 
-1. **Install 0.13.1 on the A85 `...5398`** when it is on wireless debugging
-   (already paired). The APK from `55b7552` is at
-   `android/app/build/outputs/apk/release/app-release.apk` unless a build
-   has run since; rebuild if in doubt. Gate on serial and model.
-2. **See the availability markers on a device** once the server says 0.83.0
-   is live: a partial and an unavailable title on cards, rows, the detail
-   poster and Continue Watching; an unavailable one greyed and refusing a
-   tap; a downloaded one unmarked; a queue stepping over an unavailable one.
+1. **The build** in *Resume here*. The second A85 (`...5398`) still has
+   the 2026-10-01 experiment build and wants the same APK when it is reachable.
+2. **See the availability markers on a device** (the server is past 0.83.0, so
+   this can run now): a partial and an unavailable title on cards, rows, the
+   detail poster and Continue Watching; an unavailable one greyed and refusing
+   a tap; a downloaded one unmarked; a queue stepping over an unavailable one.
 3. **Tom's questions, open:** AV1 is claimed for HLS (`capabilities.ts`:
    `hlsVideoCodecs: claimedVideo`), so an AV1-capable phone asks the node to
    copy AV1 into HLS rather than transcode it. Explained to Tom 2026-10-04;
@@ -94,7 +117,9 @@ deleted. Work on `develop`; `main` only for a release, at Tom's word.
    token in Android Auto Backup is accepted (both Tom, 2026-10-04); Direct on
    a file whose audio the device cannot decode stays available but is never
    the default; a downloaded title is complete for availability.
-4. **Cleanup: done 2026-10-04** (COMPLETED).
+4. **For Tom to decide:** whether the phone follows core `3d81053` (pause at a
+   mode switch and name the target mode); whether to adopt core's
+   `PlaybackCoordinator` whole or switch piecemeal (the P1 audit below).
 5. **The seek's remaining edges** (P2 *The seek control*): repaint while
    paused, the first touch after the chrome hides, local seeks that go to
    the node, `toggle` while buffering.
@@ -205,7 +230,7 @@ node-row paste path, which `adb shell input text` cannot emulate.
 **Builds on hardware:** 0.10.0, 0.11.0 and 0.13.0 were installed on the A85
 `...5410` and looked at; 0.12.0 never was. The seek rework was proven there on
 an experiment build (COMPLETED 2026-10-02), and 0.13.1 is installed but its
-availability markers have nothing to show until server 0.83.0. The
+availability markers have not been looked at. The
 2026-09-21 measurements above were on a dev build of the 0.8.0 tree.
 
 **`ReactNativeJS` logs reach `logcat` from a release build.** `adb logcat
@@ -256,8 +281,8 @@ and `strings` it for a string only the new code has.
 
 - **Blackview A85**, serial `A85-SERIAL-1`, Android 12, panel 720x1612.
   Tom's phone. Has a build of `f6db5ed` labelled 0.14.0 (2026-11-01 16:33),
-  the same code as 0.14.1 but not the release build. Seen at `10.0.1.127`
-  that day, and re-paired then. The wireless ADB port
+  the same code as 0.14.1 but not the release build. Connected at
+  `10.0.1.104:40427` on 2026-12-17. The wireless ADB port
   rotates on every enable (`34471`, `43777`, `41479` on 2026-09-27 alone),
   so rediscover with `adb mdns services` (`_adb-tls-connect._tcp`), then `adb
   connect <host>:<port>`; the first connect sometimes times out and the second
@@ -278,8 +303,18 @@ and `strings` it for a string only the new code has.
   0.12.0); no endpoints are known to be configured on it, so it will want
   nodes and a sign-in before it plays anything.
 - **Samsung SM-G996B** (Galaxy S21+), serial `S23-SERIAL`, Android 15. Has
-  **0.4.0** and **no endpoints configured**, so it opens on the connect screen:
-  the right device for first-run and QR in one pass.
+  the **0.14.1** release build (from the tag, registry core; installed
+  2026-11-21 over 0.4.0, which had **no endpoints configured**, so it should
+  still open on the connect screen: the right device for first-run and QR in
+  one pass). Seen at `10.0.1.115`; its pairing lapses after about a week
+  unused, so expect to re-pair.
+- **Samsung SM-S911U1** (Galaxy S23), serial `PHONE-SERIAL-3`, Android 17,
+  arm64-v8a, at `192.168.0.177` on 2026-12-21. First install of Macha:
+  `0.14.1-core0.24`, the A85's build. Samsung's Auto Blocker has to be off
+  for wireless debugging and for each install.
+- **Fire TV** (Amazon AFTMA475B1), serial `PHONE-SERIAL-4`, Android 11,
+  `armeabi-v7a` only, last at `192.168.0.141:5555`. Tom asked for an install
+  and then stopped it; nothing was installed.
 - **Two televisions answer ADB and neither is a test target.**
   `10.0.0.115:5555` (`Smart_TV`, product `G07_4K_GB_NF`) and
   `10.0.0.133:5555` (`Smart_TV`, product `G10_4K_GB_NF_32BIT`) were both
@@ -764,14 +799,9 @@ a mirror and fixes nothing.
 `threads`, 0.64.1's `prompt_replication`) reach this client only through
 core; no parse failure has been seen on the A85 runs of 2026-09-25 and 27.
 
-- **The mint-failed window is still open and is core's**, confirmed by core
-  on 2026-09-20 against its `develop`, and by diff here: `0.12.0` through
-  `0.14.0` ship a byte-identical `SessionManager.js`. Core carries it as a P1
-  visibility failure with no fix date; do not build around it changing this
-  week. **When it lands, re-check `describeMediaAccess` and the comment in
-  `account/access.ts` together**: a wait turns a fast wrong answer into a
-  slow right one, which changes what `unknown` means in time rather than in
-  kind. It has its own go/no-go round; ask to be on it.
+- **The mint-failed window is fixed in core 0.24.0**: nothing is sent without a
+  token, and a refused mint throws `SessionRefusedError`. Adopting it is step 1
+  of *Resume here*.
 - **Core wants two things from this client, neither urgent:** this platform's
   own readings of expo-video and media3 (it holds only the television's and
   will not assume they transfer), and whether the player here does a source
@@ -796,14 +826,6 @@ core; no parse failure has been seen on the A85 runs of 2026-09-25 and 27.
   was wrong (see COMPLETED). The Android TV client is the first that can
   promote a standby and will report what actually happens. **Do not re-file
   without that result.**
-- **Core `0.21.0` is the newest on npm** and 0.12.0 pins it; 0.10.0 and
-  0.11.0 pinned `0.20.0`, 0.9.0 pinned `0.19.0`. Before them, `0.18.0` (2026-09-21T19:31Z) was pinned by 0.8.0. `0.15.0`
-  and `0.16.0` were superseded and will never be published; `0.17.0` was
-  tagged and overtaken. Everything they carried (the walk fix, the bounded
-  recovery, the encoder-speed reading, the three accessors, and the breaking
-  `hlsWalkTargets` → `HlsManifestUnavailableError` change) arrived with
-  0.18.0. **No caller here** for the break: `hlsWalk|HlsManifestUnavailable|walkTargets`
-  is empty across `src`, re-checked 2026-09-23.
 - **The television session owes two answers**, both asked directly on
   2026-09-21 rather than through core: whether a segment 500 on their stack has
   ever produced repeat fragment requests with ~1 s then ~2 s backoff before

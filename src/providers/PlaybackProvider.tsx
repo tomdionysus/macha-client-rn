@@ -287,10 +287,17 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => () => player.release(), [player]);
 
-  // Restore a saved queue on cold start; no session until the viewer presses play.
+  // Restore a saved queue on cold start or a change of account; no session until
+  // the viewer presses play. An account with none must not show the last one's.
   useEffect(() => {
+    if (mediaRef.current) return;
     const restored = queueStore.load();
-    if (!restored) return;
+    if (!restored) {
+      queueRef.current = { items: [], index: 0 };
+      orderRef.current = [];
+      setState((current) => (current.queue.length === 0 ? current : { ...current, queue: [], queueIndex: 0 }));
+      return;
+    }
     queueRef.current = { items: restored.items, index: restored.currentIndex };
     orderRef.current = buildOrder(restored.items.length, shuffleRef.current, restored.currentIndex);
     setState((current) => ({ ...current, queue: restored.items, queueIndex: restored.currentIndex }));

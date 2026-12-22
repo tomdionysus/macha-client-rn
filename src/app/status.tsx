@@ -6,7 +6,7 @@ import { useMacha } from '../providers/MachaProvider';
 import { Screen } from '../ui/Screen';
 import { ErrorState, Loading } from '../ui/Status';
 import { Tag } from '../ui/controls';
-import { formatBytes } from '../ui/format';
+import { formatReportedBytes } from '../ui/format';
 import { colors, radius, space, type as typography } from '../ui/theme';
 
 const HEALTH_COLOR: Record<ClusterHealth, string> = {
@@ -70,20 +70,23 @@ export default function StatusScreen() {
 }
 
 function Usage({ title, usage, known }: { title: string; usage: ByteUsage; known: ByteUsage }) {
-  const fraction = usage.capacity_bytes > 0 ? Math.min(1, usage.used_bytes / usage.capacity_bytes) : 0;
+  const { used_bytes: used, capacity_bytes: capacity } = usage;
+  const fraction = used !== null && capacity !== null && capacity > 0 ? Math.min(1, used / capacity) : undefined;
   return (
     <View style={styles.usage}>
       <View style={styles.usageHeader}>
         <Text style={styles.usageTitle}>{title}</Text>
         <Text style={styles.usageValue}>
-          {formatBytes(usage.used_bytes)} of {formatBytes(usage.capacity_bytes)}
+          {formatReportedBytes(used)} of {formatReportedBytes(capacity)}
         </Text>
       </View>
-      <View style={styles.usageTrack}>
-        <View style={[styles.usageFill, { width: `${Math.round(fraction * 100)}%` }]} />
-      </View>
-      {known.capacity_bytes !== usage.capacity_bytes ? (
-        <Text style={styles.usageNote}>{formatBytes(known.capacity_bytes)} known across all nodes, including offline ones.</Text>
+      {fraction !== undefined ? (
+        <View style={styles.usageTrack}>
+          <View style={[styles.usageFill, { width: `${Math.round(fraction * 100)}%` }]} />
+        </View>
+      ) : null}
+      {known.capacity_bytes !== null && known.capacity_bytes !== capacity ? (
+        <Text style={styles.usageNote}>{formatReportedBytes(known.capacity_bytes)} known across all nodes, including offline ones.</Text>
       ) : null}
     </View>
   );
@@ -117,8 +120,8 @@ function NodeCard({ node }: { node: ClusterNodeStatus }) {
           .join('  ·  ')}
       </Text>
       <Text style={styles.nodeMeta}>
-        Storage {formatBytes(node.storage.used_bytes)} / {formatBytes(node.storage.capacity_bytes)} · Cache{' '}
-        {formatBytes(node.cache.used_bytes)}
+        Storage {formatReportedBytes(node.storage.used_bytes)} / {formatReportedBytes(node.storage.capacity_bytes)} · Cache{' '}
+        {formatReportedBytes(node.cache.used_bytes)}
       </Text>
     </View>
   );

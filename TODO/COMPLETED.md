@@ -30,7 +30,8 @@ versionCode 1401; prebuild, `version:check`, typecheck, 417 tests and `expo
 export` green. Release commit `991a4c9`, `main` fast-forwarded, annotated
 tag `0.14.1`; all three pushed. Proven standalone (tag cloned alone, `npm ci`,
 typecheck, 417 tests). `develop` then returned to `file:../macha-ts`, green.
-**Not done:** step 6, a release build from `main` installed on the A85.
+The release build (tag, registry core) went on the Samsung SM-G996B on
+2026-11-21, over 0.4.0. It was never installed on the A85.
 
 ---
 

@@ -34,6 +34,11 @@ export function formatBytes(bytes: number): string {
   return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
 }
 
+/** A figure a node may not have reported: absent is not zero. */
+export function formatReportedBytes(bytes: number | null | undefined): string {
+  return bytes === null || bytes === undefined ? 'unknown' : formatBytes(bytes);
+}
+
 export function formatBitrate(bitsPerSecond: number | undefined): string | undefined {
   if (!bitsPerSecond || !Number.isFinite(bitsPerSecond) || bitsPerSecond <= 0) return undefined;
   if (bitsPerSecond >= 1_000_000) return `${(bitsPerSecond / 1_000_000).toFixed(1)} Mbps`;

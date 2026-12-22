@@ -63,7 +63,7 @@ describe('sort and category wording', () => {
   });
 
   it('names the search categories as every client does', () => {
-    expect(CATEGORY_LABELS).toEqual({ movies: 'Movies', shows: 'TV Shows', music: 'Music' });
+    expect(CATEGORY_LABELS).toEqual({ movies: 'Movies', shows: 'TV Shows', music: 'Music', books: 'Books' });
   });
 
   // A blank row would look like a rendering fault.

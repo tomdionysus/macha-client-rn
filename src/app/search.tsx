@@ -25,6 +25,9 @@ import type { MediaSummary } from '../types';
 /** Long enough to stop typing mid-word triggering a query; short enough to feel live. */
 const DEBOUNCE_MS = 280;
 
+/** Books are left out: this client has no reader to open one in. */
+const CATEGORIES = SEARCH_CATEGORIES.filter(({ key }) => key !== 'books');
+
 /**
  * Shown when a query finds nothing, including stop-word-only queries or every
  * category off. Same wording on every client.
@@ -78,7 +81,7 @@ export default function SearchScreen() {
         />
       </View>
       <View style={styles.controls}>
-        {SEARCH_CATEGORIES.map((category) => {
+        {CATEGORIES.map((category) => {
           const on = categories.includes(category.key);
           return (
             <Pressable

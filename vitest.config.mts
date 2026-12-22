@@ -2,10 +2,11 @@ import { defineConfig } from 'vitest/config';
 
 // Logic tests only, in `node`: nothing under test touches a DOM. Native modules
 // that logic reaches are aliased to stubs in src/test/, not mocked per file.
+// The config plugins are build-time Node code, tested in JavaScript beside them.
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'plugins/**/*.test.mjs'],
     // Keyed on file content, so a rebuilt core through the link invalidates it.
     fsModuleCache: true,
   },

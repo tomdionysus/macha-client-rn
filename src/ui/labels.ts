@@ -50,6 +50,7 @@ export const CATEGORY_LABELS: Record<SearchCategoryKey, string> = {
   movies: 'Movies',
   shows: 'TV Shows',
   music: 'Music',
+  books: 'Books',
 };
 
 /** A playlist's name, or a placeholder for core's unnamed `''`. */
