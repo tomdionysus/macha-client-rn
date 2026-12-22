@@ -23,76 +23,64 @@ deleted. Work on `develop`; `main` only for a release, at Tom's word.
 
 ### Resume here
 
-**In progress (2026-12-22): media lists are slow, freeze the UI while
-loading, and get worse as the library grows (Tom).** Findings, from the code:
+**In progress (2026-12-22): media lists are slow and jumpy (Tom: "It's crap -
+jumpy, slow").** Two causes. This client drew every card at once, which is now
+fixed in `9eab789` and waiting on the device check. Every list arrives whole
+and the posters come full size; that part is core and server work, now under
+way.
 
-- **Render (this client's to fix):** `ui/MediaGrid.tsx` draws every card at
-  once inside `Screen`'s ScrollView: no virtualization, an expo-image and an
-  availability lookup per card. Films, TV, albums, artists, artist pages and
-  search all go through it. Each filter keystroke in `ui/Library.tsx`
-  re-sorts and redraws the whole grid. The music Tracks view already uses a
-  FlatList for this reason (comment in `app/music/index.tsx`).
-- **Fetch (core and server):** core's `MachaMediaApi` lists a whole kind in
-  one request with no `limit`. Albums also lists every artist; Tracks lists
-  tracks, albums and artists; `home()` lists all films, shows and albums just
-  to fill three rails. The server pages (`limit`, `cursor`, docs/api.md
-  "Lists"), but in key order, and "clients sort for display themselves". So
-  any sorted list needs everything. To scale, the server needs a sorted,
-  paged list, plus core API over it, and the home rails need a "newest N".
-  Ask core and server through the coordinator; never mirror it here.
-- **Client fix, committed (Tom's word, 2026-12-22), not pushed:** `MediaGrid` is a
-  FlatList of rows (`ui/gridLayout.ts` cuts rows and sizes columns as before)
-  that owns the scroll, with header, footer, empty state and pull to refresh.
-  Films, TV, music albums and artists, the artist page and search use it in a
-  `Screen scrollable={false}`. `Library`'s filter is deferred
-  (`useDeferredValue`); `MediaCard` is memoised (`useOpenMedia` is already a
-  stable callback). Search keeps one grid whose header is the field, so focus
-  survives results arriving.
-- **Checked:** typecheck, 43 files / 421 tests (the new `gridLayout.test.ts`
-  fails without the helper), version:check, `expo export --platform android`.
-- **Unchecked, device only (both phones off adb):** scrolling and refresh on
-  every grid screen, the search field keeping focus, the filter staying
-  responsive, rotation re-cutting rows, and the speed itself: time to first
-  cards and dropped frames on the A85, before and after.
-- **Committed as `9eab789`.**
-- **Server API, designed by Tom (Macha, 2026-12-22); not built.** It lands
-  after server 0.97.3 and before 0.98.0. Field names may move until Macha
-  announces them.
-  - `catalogue/items?kind=&sort=title|year|added` (a leading `-` reverses),
-    with `title_prefix`, `limit` and a keyset `cursor`, answering a total.
-    Title order ignores articles and uses ICU collation.
-  - The home rails become `sort=-added&limit=N`, one call per kind.
-  - Each entry carries `ancestors` (track: album, artist; album: artist), so
-    no second full list is needed.
-  - Search keeps relevance order and gains a total.
-  - 64 immutable catalogue shards that core can cache, refetching only the
-    shards that changed.
-  - The core API over it waits on a macha-ts session, which Tom will open.
-  - When it lands, the phone switches to core's API and drops whole-list
-    fetching; it does not mirror it.
-- **Decided by Tom (via Macha, 2026-12-22): the in-title filter stays
-  "anywhere in the title"**. Core runs it over its cached shard copy. The server
-  keeps only `title_prefix` and relevance-ordered search; there is no contains
-  filter.
-  - A cursor can be refused with 400 `stale_cursor` when the next page comes
-    from a node with another collation version. Core restarts the list from
-    page one.
-  - Shard ids are the SHA-256 of the stored object.
+1. **Now:** the release APK of `9eab789` is building in the background
+   (forced bundle, then `assembleRelease`). Core's `dist` changed to
+   `e887c248a9de` (uncommitted paged API) while it built, so check which core
+   the bundle holds before quoting numbers.
+2. Install it on the A85 (on adb at `10.0.1.105`, mDNS
+   `adb-A85-SERIAL-1-AD8TWM`) and run the scratchpad's `measure.sh after`.
+   Send Tom the before-and-after table.
+3. Device checks still owed for `9eab789`:
+   - scrolling and pull to refresh on every grid screen;
+   - search keeping its focus while results arrive;
+   - the filter staying responsive while typing;
+   - rows re-cut after a rotation.
+4. When core answers (see Waiting), switch the grids to core's paged API with
+   a fallback to whole lists, red first.
 
-**Release 0.14.2, held.** Committed: `53838fd` (core 0.24.0 per-account
-stores, ISRG Root X2 plugin, tests) and `efeb5c0` (LLMS.yaml, README,
-decisions), on `develop`, not pushed. Gates: typecheck clean, 417 tests,
-version:check; the new tests are red on `3d1113c`. 0.14.2 waits on playback,
-sign-out and sign-in passing on both phones, then Tom's fresh yes to tag.
-Refresh `LLMS.yaml` (version, `checked_against`) in the release commit.
+**A85 baseline, old build `0.14.1-core0.24`, Films (667), 2026-12-22:**
+blank at 3 s with no spinner; cards between 3 and 6 s; 8 swipes reached only
+the "A" titles; 44% janky frames; 90th, 95th and 99th percentile frames of
+650, 800 and 1050 ms. The script, the scratchpad's `measure.sh`, cold-starts
+the app and opens Films. It gates every tap on focus, takes screenshots at 1,
+3 and 6 s, swipes 8 times, then reads `gfxinfo`.
 
-- **Phones:** `0.14.1-core0.24` (APK
-  `~/.cache/macha-rn-release/0.14.1-core0.24.apk`, sha256 `ec0a5c62...`) is
-  installed on the A85 `...5410` (3 of 3 macnessa nodes, signed in, films and
-  TV listed) and on the S23. Neither is on adb now (2026-12-22). A85 playback
-  is mine when it returns; the S23 needs Tom to enter
-  `https://macnessa.macha.network` and sign in; sign-out and sign-in on both
-  need Tom.
+**Waiting on others:**
+
+- **Core** (session "Macha Client Core") has the paged API in `dist`, not
+  committed or released:
+  - `mediaListApi.page/newest/byId`, the `PagedList` class, and
+    `catalogueShards.refresh/find`;
+  - `CATALOGUE_LISTS_UNSUPPORTED_CODE` until a node serves the routes;
+  - `IGNORED_TITLE_WORDS` is to be removed. This client does not use it, and
+    tsc is clean on `e887c248a9de`.
+
+  I asked core to:
+  - export the classes so this client's root can wire them;
+  - say the order `find` returns hits in;
+  - report the size of the first refresh, and allow it in the background on
+    Wi-Fi;
+  - give `byId`'s batch limit;
+  - export a predicate for "routes unsupported".
+
+  Core also has size-aware `artworkUrls()` to do.
+- **Server** (session "Macha"): sorted, paged `catalogue/items`, `ancestors`,
+  shards, and artwork in about four sizes. They come after 0.97.3 and before
+  0.98.0.
+- **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
+  0.14.2.
+
+**Release 0.14.2, held** until playback, sign-out and sign-in pass on both
+phones and Tom says yes. Refresh `LLMS.yaml` (version, `checked_against`) in
+the release commit. The A85 and S23 run `0.14.1-core0.24`
+(`~/.cache/macha-rn-release/0.14.1-core0.24.apk`, sha256 `ec0a5c62...`).
+A85 playback is mine now that it is on adb.
 
 **Every session:**
 
@@ -107,8 +95,8 @@ Refresh `LLMS.yaml` (version, `checked_against`) in the release commit.
 
 ### Where things stand (checked 2026-12-17)
 
-- **`develop` is `efeb5c0`**, two commits ahead of origin (not pushed), on
-  the core link. **`main` is
+- **`develop`** is ahead of origin by the commits since `3d1113c` (not
+  pushed), on the core link. **`main` is
   `991a4c9`, tagged `0.14.1`**, on published core 0.22.0.
 - **Core on npm:** 0.24.0 (2026-12-02). Breaking for this client: stores keyed
   by account, `SessionRefusedError`, and 0.23.0's nullable `ByteUsage`.
@@ -128,6 +116,20 @@ Refresh `LLMS.yaml` (version, `checked_against`) in the release commit.
   loader, 4 foot. Citations must match its text (AGENTS.md).
 
 ### Decisions
+
+- **2026-12-22, Tom: the server makes artwork in about four common sizes,
+  for every client.** Grid cards (about 320 px on the A85) download full
+  posters. Suggested widths: 160, 320, 640 and 1280 px. This client asks
+  core for a pixel width; it builds no URLs.
+- **2026-12-22, Tom: the in-title filter matches anywhere in the title.**
+  Core runs it over cached catalogue shards. The server keeps only
+  `title_prefix` and relevance-ordered search.
+- **2026-12-22, Tom: the server catalogue design.** Sorted, paged
+  `catalogue/items` (`sort=title|year|added`, `-` to reverse, keyset cursor,
+  total). The newest-N home rails come from `sort=-added`. Each item carries
+  `ancestors`, and there are 64 immutable SHA-256 shards. A `stale_cursor`
+  400 makes core restart the list. This client reaches all of it only
+  through core.
 
 - **2026-12-22, Tom: adopt core's `PlaybackCoordinator`**, planned as its own
   piece of work, over switching piecemeal. Its recorded blockers (one player
