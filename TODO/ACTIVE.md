@@ -54,10 +54,26 @@ loading, and get worse as the library grows (Tom).** Findings, from the code:
   every grid screen, the search field keeping focus, the filter staying
   responsive, rotation re-cutting rows, and the speed itself: time to first
   cards and dropped frames on the A85, before and after.
-- **Core and server asked** (via the coordinator, 2026-12-22): the server
-  part went to Macha (sorted, filtered, paged `catalogue/items` with a total;
-  names on album and track pages; newest N per kind). Core has no session
-  yet; the coordinator is telling Tom.
+- **Committed as `9eab789`.**
+- **Server API, designed by Tom (Macha, 2026-12-22); not built.** It lands
+  after server 0.97.3 and before 0.98.0. Field names may move until Macha
+  announces them.
+  - `catalogue/items?kind=&sort=title|year|added` (a leading `-` reverses),
+    with `title_prefix`, `limit` and a keyset `cursor`, answering a total.
+    Title order ignores articles and uses ICU collation.
+  - The home rails become `sort=-added&limit=N`, one call per kind.
+  - Each entry carries `ancestors` (track: album, artist; album: artist), so
+    no second full list is needed.
+  - Search keeps relevance order and gains a total.
+  - 64 immutable catalogue shards that core can cache, refetching only the
+    shards that changed.
+  - The core API over it waits on a macha-ts session, which Tom will open.
+  - When it lands, the phone switches to core's API and drops whole-list
+    fetching; it does not mirror it.
+- **Open for core:** the library filter today matches anywhere in the title;
+  the server offers only `title_prefix`. Either the filter becomes a prefix
+  match, or it stays substring and core filters a cached copy from the shards.
+  That choice is core's and Tom's; raise it when the core session opens.
 
 **Release 0.14.2, held.** Committed: `53838fd` (core 0.24.0 per-account
 stores, ISRG Root X2 plugin, tests) and `efeb5c0` (LLMS.yaml, README,
