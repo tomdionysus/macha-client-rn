@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { MediaSummary, PlaybackProgress } from '../types';
@@ -34,7 +35,8 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-export function MediaCard({ item, width, onPress, shape, progress, onRemove, style }: Props) {
+/** Memoised, so a grid redraws only the cards whose props changed. */
+export const MediaCard = memo(function MediaCard({ item, width, onPress, shape, progress, onRemove, style }: Props) {
   const router = useRouter();
   const blocked = useUnavailable(item);
   const cardShape = shape ?? shapeFor(item.kind);
@@ -152,7 +154,7 @@ export function MediaCard({ item, width, onPress, shape, progress, onRemove, sty
       ) : null}
     </Pressable>
   );
-}
+});
 
 /**
  * Series and "Season 1 Episode 4" links for an episode shown outside its

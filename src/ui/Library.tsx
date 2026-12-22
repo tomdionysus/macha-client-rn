@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, orderMedia, type MediaSortKey } from '@machafoundation/core';
 import type { MediaSummary } from '../types';
@@ -17,53 +17,71 @@ interface Props {
   onOpen(item: MediaSummary): void;
   noun: string;
   shape?: CardShape;
+  /** The screen's own content, scrolled above the filter. */
+  header?: ReactElement;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
-/** A whole library section with an in-memory title filter; catalogue search is a separate screen. */
-export function Library({ items, onOpen, noun, shape }: Props) {
+/**
+ * A whole library section with an in-memory title filter; catalogue search is
+ * a separate screen. It owns the scroll: put it in a `Screen scrollable={false}`.
+ */
+export function Library({ items, onOpen, noun, shape, header, onRefresh, refreshing }: Props) {
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<MediaSortKey>(DEFAULT_LIBRARY_SORT);
   const problems = useProblems();
+  // The field updates at once; sorting and filtering the whole list follow
+  // when React is free, so a keystroke never waits on the grid.
+  const deferredFilter = useDeferredValue(filter);
 
   const visible = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
+    const needle = deferredFilter.trim().toLowerCase();
     // Core's orders; title ignores leading articles, so "The Matrix" files under M.
     const sorted = orderMedia(items, sort, LIBRARY_SORTS);
     if (!needle) return sorted;
     return sorted.filter((item) => item.title.toLowerCase().includes(needle));
-  }, [items, filter, sort]);
+  }, [items, deferredFilter, sort]);
 
   return (
-    <View>
-      <View style={styles.filterBar}>
-        <SearchIcon size={17} color={colors.textFaint} />
-        <TextInput
-          value={filter}
-          onChangeText={setFilter}
-          placeholder={`Filter ${noun}`}
-          placeholderTextColor={colors.textFaint}
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          style={styles.filterInput}
-        />
-        <Text style={styles.count}>{visible.length}</Text>
-      </View>
-      <SortControl sorts={LIBRARY_SORTS} value={sort} onChange={setSort} />
-      {visible.length === 0 ? (
+    <MediaGrid
+      items={visible}
+      onOpen={onOpen}
+      shape={shape}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      header={
+        <>
+          {header}
+          <View style={styles.filterBar}>
+            <SearchIcon size={17} color={colors.textFaint} />
+            <TextInput
+              value={filter}
+              onChangeText={setFilter}
+              placeholder={`Filter ${noun}`}
+              placeholderTextColor={colors.textFaint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+              style={styles.filterInput}
+            />
+            <Text style={styles.count}>{visible.length}</Text>
+          </View>
+          <SortControl sorts={LIBRARY_SORTS} value={sort} onChange={setSort} />
+        </>
+      }
+      empty={
         // An empty unfiltered library is explained from the cluster's problems.
-        filter ? (
-          <EmptyState title={`No ${noun} match “${filter.trim()}”`} />
+        deferredFilter.trim() ? (
+          <EmptyState title={`No ${noun} match “${deferredFilter.trim()}”`} />
         ) : (
           <EmptyState {...describeEmptyLibrary(noun, problems)} />
         )
-      ) : (
-        <>
-          <MediaGrid items={visible} onOpen={onOpen} shape={shape} />
-          <Text style={styles.total}>{pluralize(visible.length, noun.replace(/s$/, ''))}</Text>
-        </>
-      )}
-    </View>
+      }
+      footer={
+        visible.length > 0 ? <Text style={styles.total}>{pluralize(visible.length, noun.replace(/s$/, ''))}</Text> : undefined
+      }
+    />
   );
 }
 

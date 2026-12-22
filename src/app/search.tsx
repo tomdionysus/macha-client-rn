@@ -63,8 +63,10 @@ export default function SearchScreen() {
   // choices every client offers.
   const ordered = useMemo(() => (results.value ? orderMedia(results.value, sort, SEARCH_SORTS) : undefined), [results.value, sort]);
 
-  return (
-    <Screen title="Search">
+  // The field and controls are the grid's header, so the one list keeps the
+  // field (and its focus) while results come and go.
+  const controls = (
+    <>
       <View style={styles.field}>
         <SearchIcon size={18} color={colors.textFaint} />
         <TextInput
@@ -96,20 +98,30 @@ export default function SearchScreen() {
         })}
       </View>
       <SortControl sorts={SEARCH_SORTS} value={sort} onChange={setSort} />
+    </>
+  );
 
-      {idle ? (
-        <EmptyState title="Search your catalogue" detail="Everything here comes from your own nodes." />
-      ) : !searchable ? (
-        <EmptyState title={NOTHING_FOUND} />
-      ) : results.loading && !results.value ? (
-        <Loading />
-      ) : results.error ? (
-        <ErrorState error={results.error} onRetry={results.refresh} />
-      ) : results.value && results.value.length === 0 ? (
-        <EmptyState title={NOTHING_FOUND} />
-      ) : ordered ? (
-        <MediaGrid items={ordered} onOpen={openMedia} shape="poster" />
-      ) : null}
+  return (
+    <Screen title="Search" scrollable={false}>
+      <MediaGrid
+        items={searchable && !results.error ? (ordered ?? []) : []}
+        onOpen={openMedia}
+        shape="poster"
+        header={controls}
+        empty={
+          idle ? (
+            <EmptyState title="Search your catalogue" detail="Everything here comes from your own nodes." />
+          ) : !searchable ? (
+            <EmptyState title={NOTHING_FOUND} />
+          ) : results.loading && !results.value ? (
+            <Loading />
+          ) : results.error ? (
+            <ErrorState error={results.error} onRetry={results.refresh} />
+          ) : (
+            <EmptyState title={NOTHING_FOUND} />
+          )
+        }
+      />
     </Screen>
   );
 }

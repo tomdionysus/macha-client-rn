@@ -190,32 +190,51 @@ export default function MusicScreen() {
     );
   }
 
+  // Albums and artists are a grid that owns the scroll, like the tracks list.
+  if (view === 'albums' || view === 'artists') {
+    return (
+      <Screen
+        title="Music"
+        scrollable={false}
+        headerRight={
+          <HeaderButton label="Downloads" onPress={() => router.navigate('/downloads')}>
+            <DownloadIcon size={19} />
+          </HeaderButton>
+        }>
+        {library.value ? (
+          <Library
+            items={library.value}
+            onOpen={openMedia}
+            noun={view}
+            shape="square"
+            header={segments}
+            onRefresh={library.refresh}
+            refreshing={library.refreshing}
+          />
+        ) : (
+          <>
+            {segments}
+            {library.error ? <ErrorState error={library.error} onRetry={library.refresh} /> : <Loading />}
+          </>
+        )}
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       title="Music"
-      onRefresh={library.refresh}
-      refreshing={library.refreshing}
       headerRight={
         <HeaderButton label="Downloads" onPress={() => router.navigate('/downloads')}>
           <DownloadIcon size={19} />
         </HeaderButton>
       }>
       {segments}
-
-      {view === 'playlists' ? (
-        <PlaylistList
-          playlists={playlistList}
-          onOpen={(id) => router.navigate(`/music/playlists/${encodeURIComponent(id)}` as never)}
-          onCreate={() => playlists.create('New playlist')}
-        />
-      ) : library.loading && !library.value ? (
-        <Loading />
-      ) : library.error && !library.value ? (
-        <ErrorState error={library.error} onRetry={library.refresh} />
-      ) : (
-        <Library items={library.value ?? []} onOpen={openMedia} noun={view} shape="square" />
-      )}
-
+      <PlaylistList
+        playlists={playlistList}
+        onOpen={(id) => router.navigate(`/music/playlists/${encodeURIComponent(id)}` as never)}
+        onCreate={() => playlists.create('New playlist')}
+      />
       <AddToPlaylistSheet visible={adding !== undefined} items={adding ?? []} onClose={closeAdding} />
     </Screen>
   );

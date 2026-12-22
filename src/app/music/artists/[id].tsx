@@ -21,20 +21,23 @@ export default function ArtistScreen() {
   const albums = artist?.albums ?? [];
 
   return (
-    <Screen showBack onRefresh={detail.refresh} refreshing={detail.refreshing}>
+    <Screen showBack scrollable={false}>
       {!artist && detail.loading ? <Loading /> : null}
       {!artist && detail.error ? <ErrorState error={detail.error} onRetry={detail.refresh} /> : null}
       {artist ? (
-        <>
-          <DetailHero item={artist} facts={[albums.length > 0 ? pluralize(albums.length, 'album') : undefined]} />
-          <View style={{ marginTop: space.xxl }}>
-            {albums.length === 0 ? (
-              <EmptyState title="No albums for this artist yet" />
-            ) : (
-              <MediaGrid items={albums} onOpen={openMedia} shape="square" />
-            )}
-          </View>
-        </>
+        <MediaGrid
+          items={albums}
+          onOpen={openMedia}
+          shape="square"
+          onRefresh={detail.refresh}
+          refreshing={detail.refreshing}
+          header={
+            <View style={{ marginBottom: space.xxl }}>
+              <DetailHero item={artist} facts={[albums.length > 0 ? pluralize(albums.length, 'album') : undefined]} />
+            </View>
+          }
+          empty={<EmptyState title="No albums for this artist yet" />}
+        />
       ) : null}
     </Screen>
   );

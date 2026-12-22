@@ -11,10 +11,10 @@ export default function ShowsScreen() {
   const shows = useAsync((signal) => media.shows(signal), [media, generation]);
 
   return (
-    <Screen title="TV" onRefresh={shows.refresh} refreshing={shows.refreshing}>
+    <Screen title="TV" scrollable={false}>
       {!shows.value && shows.loading ? <Loading /> : null}
       {!shows.value && shows.error ? <ErrorState error={shows.error} onRetry={shows.refresh} /> : null}
-      {shows.value ? <Library items={shows.value} onOpen={openMedia} noun="series" /> : null}
+      {shows.value ? <Library items={shows.value} onOpen={openMedia} noun="series" onRefresh={shows.refresh} refreshing={shows.refreshing} /> : null}
     </Screen>
   );
 }

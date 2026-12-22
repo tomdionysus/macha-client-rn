@@ -40,12 +40,24 @@ loading, and get worse as the library grows (Tom).** Findings, from the code:
   any sorted list needs everything. To scale, the server needs a sorted,
   paged list, plus core API over it, and the home rails need a "newest N".
   Ask core and server through the coordinator; never mirror it here.
-- **Plan for the client, tests red first where logic moves:** (1) the grid
-  becomes a FlatList with `numColumns` that owns the scroll (header: filter
-  and sort; footer: count; pull to refresh), for every grid screen; (2) the
-  filter uses `useDeferredValue`, so typing never waits on the grid; (3) cards
-  are memoised. Measure before and after on the A85 (time to first cards,
-  dropped frames) when it is back on adb.
+- **Client fix, committed (Tom's word, 2026-12-22), not pushed:** `MediaGrid` is a
+  FlatList of rows (`ui/gridLayout.ts` cuts rows and sizes columns as before)
+  that owns the scroll, with header, footer, empty state and pull to refresh.
+  Films, TV, music albums and artists, the artist page and search use it in a
+  `Screen scrollable={false}`. `Library`'s filter is deferred
+  (`useDeferredValue`); `MediaCard` is memoised (`useOpenMedia` is already a
+  stable callback). Search keeps one grid whose header is the field, so focus
+  survives results arriving.
+- **Checked:** typecheck, 43 files / 421 tests (the new `gridLayout.test.ts`
+  fails without the helper), version:check, `expo export --platform android`.
+- **Unchecked, device only (both phones off adb):** scrolling and refresh on
+  every grid screen, the search field keeping focus, the filter staying
+  responsive, rotation re-cutting rows, and the speed itself: time to first
+  cards and dropped frames on the A85, before and after.
+- **Core and server asked** (via the coordinator, 2026-12-22): the server
+  part went to Macha (sorted, filtered, paged `catalogue/items` with a total;
+  names on album and track pages; newest N per kind). Core has no session
+  yet; the coordinator is telling Tom.
 
 **Release 0.14.2, held.** Committed: `53838fd` (core 0.24.0 per-account
 stores, ISRG Root X2 plugin, tests) and `efeb5c0` (LLMS.yaml, README,

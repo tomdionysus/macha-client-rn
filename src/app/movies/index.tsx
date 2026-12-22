@@ -11,10 +11,10 @@ export default function MoviesScreen() {
   const movies = useAsync((signal) => media.movies(signal), [media, generation]);
 
   return (
-    <Screen title="Films" onRefresh={movies.refresh} refreshing={movies.refreshing}>
+    <Screen title="Films" scrollable={false}>
       {!movies.value && movies.loading ? <Loading /> : null}
       {!movies.value && movies.error ? <ErrorState error={movies.error} onRetry={movies.refresh} /> : null}
-      {movies.value ? <Library items={movies.value} onOpen={openMedia} noun="films" /> : null}
+      {movies.value ? <Library items={movies.value} onOpen={openMedia} noun="films" onRefresh={movies.refresh} refreshing={movies.refreshing} /> : null}
     </Screen>
   );
 }
