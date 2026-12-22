@@ -70,10 +70,14 @@ loading, and get worse as the library grows (Tom).** Findings, from the code:
   - The core API over it waits on a macha-ts session, which Tom will open.
   - When it lands, the phone switches to core's API and drops whole-list
     fetching; it does not mirror it.
-- **Open for core:** the library filter today matches anywhere in the title;
-  the server offers only `title_prefix`. Either the filter becomes a prefix
-  match, or it stays substring and core filters a cached copy from the shards.
-  That choice is core's and Tom's; raise it when the core session opens.
+- **Decided by Tom (via Macha, 2026-12-22): the in-title filter stays
+  "anywhere in the title"**. Core runs it over its cached shard copy. The server
+  keeps only `title_prefix` and relevance-ordered search; there is no contains
+  filter.
+  - A cursor can be refused with 400 `stale_cursor` when the next page comes
+    from a node with another collation version. Core restarts the list from
+    page one.
+  - Shard ids are the SHA-256 of the stored object.
 
 **Release 0.14.2, held.** Committed: `53838fd` (core 0.24.0 per-account
 stores, ISRG Root X2 plugin, tests) and `efeb5c0` (LLMS.yaml, README,
