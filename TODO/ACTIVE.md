@@ -23,33 +23,44 @@ deleted. Work on `develop`; `main` only for a release, at Tom's word.
 
 ### Resume here
 
-**In progress: core 0.24.0 and the X2 root, built and installed, not committed.**
-Tom asked (2026-12-17) for a build that works with macnessa as it runs today;
-the 2026-12-16 stop is lifted for every project (Tom, relayed by the Lir
-coordinator 2026-12-22: tests red first; no store submissions, accounts or
-deploys without his word).
+**In progress (2026-12-22): media lists are slow, freeze the UI while
+loading, and get worse as the library grows (Tom).** Findings, from the code:
 
-- **Installed** as `0.14.1-core0.24` (versionCode 1401) on the A85 `...5410`
-  (2026-12-17) and the S23 (2026-12-21). APK:
-  `~/.cache/macha-rn-release/0.14.1-core0.24.apk`, sha256 `ec0a5c62...`.
-  On the A85 against macnessa 0.97.2: 3 of 3 nodes, saved sign-in accepted,
-  films and TV listed. The S23 waits on Tom entering
-  `https://macnessa.macha.network` and signing in.
-- **Gates on the working tree (2026-12-22):** typecheck clean, 417 tests,
-  version:check. Shown red first: against `3d1113c` the new format, labels
-  and plugin tests fail; with the plugin's cleartext line removed, its
-  cleartext test fails. `plugins/*.test.mjs` is in vitest's include (Node code,
-  no Node types in the app's tsconfig). `errors.test.ts`'s refusal case is a
-  guard, green on the old code too, since `errors.ts` did not change.
-- **Committed** as `53838fd` on `develop` (Tom's word, 2026-12-22). Not pushed.
-- **`LLMS.yaml`** written (Tom's standing order of 2026-12-10, relayed by the
-  coordinator: one at every project's root, refreshed before each release).
-  The LLMS.yaml checker passes it. Not committed yet.
-- **Next:** 0.14.2, once playback, sign-out and sign-in pass on both phones
-  (A85 playback by me when it is back on adb; the rest needs Tom in person).
-  Refresh `LLMS.yaml` (version, `checked_against`, core range) in the release.
-- **Not checked on a device:** playback, sign-out and sign-in, whether old
-  Continue Watching moved to the account.
+- **Render (this client's to fix):** `ui/MediaGrid.tsx` draws every card at
+  once inside `Screen`'s ScrollView: no virtualization, an expo-image and an
+  availability lookup per card. Films, TV, albums, artists, artist pages and
+  search all go through it. Each filter keystroke in `ui/Library.tsx`
+  re-sorts and redraws the whole grid. The music Tracks view already uses a
+  FlatList for this reason (comment in `app/music/index.tsx`).
+- **Fetch (core and server):** core's `MachaMediaApi` lists a whole kind in
+  one request with no `limit`. Albums also lists every artist; Tracks lists
+  tracks, albums and artists; `home()` lists all films, shows and albums just
+  to fill three rails. The server pages (`limit`, `cursor`, docs/api.md
+  "Lists"), but in key order, and "clients sort for display themselves". So
+  any sorted list needs everything. To scale, the server needs a sorted,
+  paged list, plus core API over it, and the home rails need a "newest N".
+  Ask core and server through the coordinator; never mirror it here.
+- **Plan for the client, tests red first where logic moves:** (1) the grid
+  becomes a FlatList with `numColumns` that owns the scroll (header: filter
+  and sort; footer: count; pull to refresh), for every grid screen; (2) the
+  filter uses `useDeferredValue`, so typing never waits on the grid; (3) cards
+  are memoised. Measure before and after on the A85 (time to first cards,
+  dropped frames) when it is back on adb.
+
+**Release 0.14.2, held.** Committed: `53838fd` (core 0.24.0 per-account
+stores, ISRG Root X2 plugin, tests) and `efeb5c0` (LLMS.yaml, README,
+decisions), on `develop`, not pushed. Gates: typecheck clean, 417 tests,
+version:check; the new tests are red on `3d1113c`. 0.14.2 waits on playback,
+sign-out and sign-in passing on both phones, then Tom's fresh yes to tag.
+Refresh `LLMS.yaml` (version, `checked_against`) in the release commit.
+
+- **Phones:** `0.14.1-core0.24` (APK
+  `~/.cache/macha-rn-release/0.14.1-core0.24.apk`, sha256 `ec0a5c62...`) is
+  installed on the A85 `...5410` (3 of 3 macnessa nodes, signed in, films and
+  TV listed) and on the S23. Neither is on adb now (2026-12-22). A85 playback
+  is mine when it returns; the S23 needs Tom to enter
+  `https://macnessa.macha.network` and sign in; sign-out and sign-in on both
+  need Tom.
 
 **Every session:**
 
@@ -64,7 +75,8 @@ deploys without his word).
 
 ### Where things stand (checked 2026-12-17)
 
-- **`develop` is `3d1113c`**, level with origin, on the core link. **`main` is
+- **`develop` is `efeb5c0`**, two commits ahead of origin (not pushed), on
+  the core link. **`main` is
   `991a4c9`, tagged `0.14.1`**, on published core 0.22.0.
 - **Core on npm:** 0.24.0 (2026-12-02). Breaking for this client: stores keyed
   by account, `SessionRefusedError`, and 0.23.0's nullable `ByteUsage`.
