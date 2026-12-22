@@ -1,0 +1,238 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: Macha Client (React Native)
+  description: >-
+    The phone client for Macha: it browses a cluster's catalogue and plays its
+    films, TV and music on iOS and Android.
+  purpose: >-
+    Let a viewer watch and listen to a self-hosted Macha library from a phone,
+    at home or away, with no cloud service in between.
+  kind: application
+  status: alpha
+  version: "0.14.1"
+  license: GPL-3.0-or-later
+  repository: https://github.com/tomdionysus/macha-client-rn
+  manifest: https://raw.githubusercontent.com/tomdionysus/macha-client-rn/HEAD/LLMS.yaml
+  checked_against: "0.14.1"
+  intent:
+    goals:
+      - Connect from one typed or scanned node address, and use the whole cluster from there.
+      - Play what the device can decode, choosing as stored, repackaged or transcoded from the media's facts and the device's measured abilities.
+      - Keep playing through moves between the full-screen player, the mini player and the lock screen.
+    non_goals:
+      - Editing the catalogue, ingest and cluster administration. The web client does those.
+      - Cluster logic of its own. Anything not specific to a phone belongs in the core library.
+      - Adverts, recommendations, telemetry or any cloud service.
+    principles:
+      - Four numbered laws, shared by every Macha project, order its decisions. docs/principles-and-laws.md states them.
+      - Every request to a node goes through the core library. The app fetches only the URLs core gives it.
+      - One provider alone owns the platform player and the playback session.
+    audience:
+      - People who watch or listen to a Macha library on a phone.
+      - Developers of Macha players.
+  context:
+    environment:
+      - iOS and Android phones. Android builds have run on Android 12 and Android 17.
+    assumptions:
+      - The cluster runs a Macha release that the core library version in package.json supports.
+      - A bare node address means plain HTTP on port 7438; HTTPS needs a full URL.
+    constraints:
+      - Mid-playback failover between nodes does not work on a phone. TODO/ACTIVE.md says why.
+      - Expo Go cannot run it. It needs a development or release build.
+      - Continue Watching, the play queue, playlists and downloads stay on the device, kept apart for each account, and are never sent to the cluster.
+      - Cleartext HTTP is allowed to any host, since node addresses are typed at run time. The Android build adds ISRG Root X2 to the system's trusted roots.
+
+stack:
+  name: The Tir stack
+  description: Self-hosted projects that share one network layer, one store and one set of conventions.
+  role: A Macha player, for phones.
+  projects:
+    - name: Macha
+      description: The distributed filesystem and media server the app plays from.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/macha
+      manifest: https://raw.githubusercontent.com/tomdionysus/macha/HEAD/LLMS.yaml
+    - name: Macha core
+      description: The TypeScript client library every Macha player is built on, published as @machafoundation/core.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/macha-core-npm
+    - name: Macha client
+      description: The web and TV client, which also edits the catalogue and administers the cluster.
+      relationship: sister
+      repository: https://github.com/tomdionysus/macha-client
+    - name: Macha Android TV client
+      description: The Android TV client, a separate React Native codebase for the D-pad.
+      relationship: sister
+      repository: https://github.com/tomdionysus/macha-client-rn-android-tv
+
+integration:
+  - name: Use the app
+    kind: source
+    description: Build it with Expo for iOS or Android, then connect it to a node by address or QR code.
+    use_when: You want to watch or listen to a Macha library on a phone.
+    interfaces: [Viewer interface]
+    documentation: [README.md]
+    requirements:
+      - Node.js 20 or later, and Xcode or Android Studio.
+      - A reachable Macha node.
+
+interfaces:
+  - name: Viewer interface
+    kind: user-interface
+    direction: provides
+    description: >-
+      Home rails, library and search, the views of films, series, artists and
+      albums, the full-screen and mini players, downloads and the cluster's
+      status.
+    specification:
+      path: README.md
+      authority: informative
+  - name: Macha HTTP API
+    kind: api
+    direction: consumes
+    provided_by:
+      project: Macha core
+    role: client
+    description: >-
+      Sessions, the catalogue and playback, reached only through the core
+      library. The platform player, the image loader and the downloader fetch
+      the media and artwork URLs core returns.
+    specification: https://github.com/tomdionysus/macha
+  - name: Media codec query
+    kind: api
+    direction: consumes
+    description: >-
+      Android's MediaCodecList, read by the local Expo module
+      modules/macha-codecs, so the codecs, bit depth and HDR offered are
+      measured rather than assumed.
+    specification:
+      path: modules/macha-codecs/
+      authority: reference
+
+standards:
+  - name: HLS
+    title: HTTP Live Streaming
+    publisher: IETF
+    identifier: RFC 8216
+    url: https://www.rfc-editor.org/rfc/rfc8216
+    relationship: uses
+    description: Repackaged and transcoded media arrives as HLS, played by the platform's player.
+  - name: WebVTT
+    title: "WebVTT: The Web Video Text Tracks Format"
+    publisher: W3C
+    url: https://www.w3.org/TR/webvtt1/
+    relationship: uses
+    description: Subtitles.
+
+dependencies:
+  - name: Macha core
+    kind: project
+    relationship: requires
+    needed_for: [build, runtime]
+    version: ">=0.24.0 <0.25.0"
+    url: https://github.com/tomdionysus/macha-core-npm
+    description: >-
+      Node discovery, sessions, playback negotiation, the model layer and the
+      per-account stores. On develop it is linked from a sibling checkout; a
+      release pins the published package.
+  - name: Macha
+    kind: service
+    relationship: requires
+    needed_for: [runtime]
+    url: https://github.com/tomdionysus/macha
+    description: The cluster it plays from.
+  - name: Expo
+    kind: framework
+    relationship: requires
+    needed_for: [build, runtime]
+    version: "57"
+    url: https://expo.dev/
+    description: The build, the router, the video player and the native modules.
+  - name: React Native
+    kind: framework
+    relationship: requires
+    needed_for: [build, runtime]
+    version: "0.86"
+    url: https://reactnative.dev/
+  - name: React Native Track Player
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/doublesymmetry/react-native-track-player
+    description: Background music and the lock-screen transport.
+  - name: Node.js
+    kind: runtime
+    relationship: requires
+    needed_for: [build, test]
+    version: ">=20"
+    url: https://nodejs.org/
+  - name: Vitest
+    kind: tool
+    relationship: requires
+    needed_for: [test]
+    url: https://vitest.dev/
+
+components:
+  - name: Routes
+    description: The screens, as expo-router routes.
+    path: src/app/
+    interfaces: [Viewer interface]
+  - name: API adapters
+    description: Thin adapters over core, and the viewer's wording for failures.
+    path: src/api/
+    interfaces: [Macha HTTP API]
+  - name: Providers
+    description: MachaProvider holds the services and the account's stores; PlaybackProvider owns playback.
+    path: src/providers/
+  - name: Playback
+    description: The device's capability profile, the codec probe, the playback policy and the audio engine.
+    path: src/playback/
+    interfaces: [Media codec query]
+  - name: Downloads
+    description: Offline copies, one playback session lease at a time.
+    path: src/downloads/
+  - name: State
+    description: The device's own settings over AsyncStorage, read at startup.
+    path: src/state/
+  - name: Interface
+    description: Hooks, the theme, the components and every label the viewer sees.
+    path: src/ui/
+  - name: Config plugins
+    description: Build-time changes to the native projects, such as the Android trust anchors.
+    path: plugins/
+
+documentation:
+  - title: Overview
+    path: README.md
+    kind: overview
+    authority: informative
+  - title: Principles and laws
+    path: docs/principles-and-laws.md
+    kind: design
+    authority: normative
+  - title: Branches, releases and test rules
+    path: AGENTS.md
+    kind: contributing
+
+verification:
+  - title: Logic tests, run by vitest with no component rendering
+    path: src/
+    kind: tests
+  - title: Tests of the config plugins
+    path: plugins/
+    kind: tests

@@ -41,8 +41,13 @@ deploys without his word).
   cleartext test fails. `plugins/*.test.mjs` is in vitest's include (Node code,
   no Node types in the app's tsconfig). `errors.test.ts`'s refusal case is a
   guard, green on the old code too, since `errors.ts` did not change.
-- **Next, on Tom's word:** commit on `develop`, then release 0.14.2, since
-  0.14.1 lacks X2 and should fail on any phone whose store lacks it.
+- **Committed** as `53838fd` on `develop` (Tom's word, 2026-12-22). Not pushed.
+- **`LLMS.yaml`** written (Tom's standing order of 2026-12-10, relayed by the
+  coordinator: one at every project's root, refreshed before each release).
+  The LLMS.yaml checker passes it. Not committed yet.
+- **Next:** 0.14.2, once playback, sign-out and sign-in pass on both phones
+  (A85 playback by me when it is back on adb; the rest needs Tom in person).
+  Refresh `LLMS.yaml` (version, `checked_against`, core range) in the release.
 - **Not checked on a device:** playback, sign-out and sign-in, whether old
   Continue Watching moved to the account.
 
@@ -79,6 +84,13 @@ deploys without his word).
   loader, 4 foot. Citations must match its text (AGENTS.md).
 
 ### Decisions
+
+- **2026-12-22, Tom: adopt core's `PlaybackCoordinator`**, planned as its own
+  piece of work, over switching piecemeal. Its recorded blockers (one player
+  per `createPlayer()`, imperative `attach`, no OS transport channel) go to
+  core first. A mode switch pauses, as core `3d81053` does, and comes with the
+  coordinator, not copied into the phone.
+- **2026-12-22, Tom: cleartext stays allowed to any host.**
 
 - **2026-12-17: the Android app carries ISRG Root X2**
   (`plugins/withMachaTrustAnchors.js`). The nodes serve an all-ECDSA chain

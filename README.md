@@ -9,8 +9,8 @@ Direct, remux and transcode streams on the platform pipeline (AVPlayer on iOS,
 ExoPlayer on Android).
 
 No cloud dependency, adverts, recommendations, other-viewer activity or
-telemetry. Signing in is optional: empty credentials authenticate the
-`anonymous` user. Catalogue editing, ingest and administration live in the web
+telemetry. Signing in is optional where the cluster allows guest sessions;
+where it does not, the app asks for a login. Catalogue editing, ingest and administration live in the web
 client; this is a viewer.
 
 Developed with substantial AI-assisted implementation. GPL-3.0-or-later,
@@ -39,7 +39,7 @@ It calls `ClusterPlaybackResolver` directly and owns the player lifecycle in
 - Home rails; film, series, season, episode, artist, album and track views;
   library grids and search using core's sort, terms and categories.
 - Continue Watching, a play queue, music playlists and offline downloads, all
-  stored on the device and never sent to Macha.
+  stored on the device for each account and never sent to Macha.
 - Direct/remux/transcode negotiation, with in-session mode, quality, audio,
   subtitle and version switching.
 - Full-screen player with buffered seek bar, landscape fullscreen and
@@ -70,7 +70,8 @@ development build.
 
 On first launch, enter a node address (`192.168.0.120:7438`, `macha.local` or a
 full URL) or scan a code. A bare host means plain HTTP on port 7438. The client
-then mints an anonymous session; logging in from Settings is optional.
+then mints a guest session, or asks for a login if the cluster refuses
+guests. Logging in from Settings is otherwise optional.
 
 ## Layout
 
@@ -87,6 +88,7 @@ src/
   app/          expo-router routes
 modules/
   macha-codecs/ Local Expo module: queries Android's MediaCodecList
+plugins/        Expo config plugins: notification icon, Android trust anchors
 docs/           Principles and laws shared by every Macha project
 TODO/           ACTIVE.md (backlog) and COMPLETED.md (history)
 ```
