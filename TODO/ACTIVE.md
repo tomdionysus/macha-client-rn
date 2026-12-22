@@ -78,8 +78,24 @@ the app and opens Films. It gates every tap on focus, takes screenshots at 1,
   - Shards are about 17 MB of JSON on live-a. The store port is
     `read`/`write`/`keep`; back it with files, keyed per cluster, cleared at
     sign-out.
-  - **Start the switch when core's next commit lands:** `find` with a sort,
-    `refresh(onProgress)`, `isCatalogueListsUnsupported(error)`.
+  - **Core `1bbe19d` landed; the switch is unblocked:**
+    - `find(kind, text, sort)` takes the six sorts; an unknown year or date
+      sorts last.
+    - `refresh(onProgress)` reports `(left, total)`, and `left` can rise again.
+    - `isCatalogueListsUnsupported(error)` covers `page`, `newest`, `byId`
+      and `refresh`; fall back to the whole lists on it.
+    - Build the shard cache in this client's root with a file store; core's
+      `createMachaServices` builds it without one.
+  - **Next in core (approved by Tom): the article cut.**
+    `IGNORED_TITLE_WORDS` goes, and helper signatures may change. Core will
+    send the exact changes before building `dist`. This client calls:
+    - `compareIndexedTitles`, `isSearchable` and `searchTerm` in
+      `api/offlineLibrary.ts`;
+    - `isSearchable` and `orderMedia` in `app/search.tsx`;
+    - `orderMedia` in `ui/Library.tsx` and `app/music/index.tsx`.
+
+    Offline needs a usable article list: the last one received, or a
+    default.
 
   Core also has size-aware `artworkUrls()` to do.
 - **Server** (session "Macha"): sorted, paged `catalogue/items`, `ancestors`,
