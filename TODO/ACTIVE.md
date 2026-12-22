@@ -69,6 +69,18 @@ the app and opens Films. It gates every tap on focus, takes screenshots at 1,
   - give `byId`'s batch limit;
   - export a predicate for "routes unsupported".
 
+  Core agreed to all of them. The paged API is core commit `5af4491` (dist
+  `e887c248a9de`). Wire it by hand: `new MachaMediaListApi(catalogue)` and
+  `new CatalogueShardCache(catalogue, store?)`, where `catalogue` is the
+  `ClusterCatalogueApi`.
+  - `byId` splits requests into batches of 100 and drops missing ids, so
+    match results by id, not by position.
+  - Shards are about 17 MB of JSON on live-a. The store port is
+    `read`/`write`/`keep`; back it with files, keyed per cluster, cleared at
+    sign-out.
+  - **Start the switch when core's next commit lands:** `find` with a sort,
+    `refresh(onProgress)`, `isCatalogueListsUnsupported(error)`.
+
   Core also has size-aware `artworkUrls()` to do.
 - **Server** (session "Macha"): sorted, paged `catalogue/items`, `ancestors`,
   shards, and artwork in about four sizes. They come after 0.97.3 and before
