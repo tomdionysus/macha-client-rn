@@ -23,84 +23,81 @@ deleted. Work on `develop`; `main` only for a release, at Tom's word.
 
 ### Resume here
 
-**In progress (2026-12-22): media lists are slow and jumpy (Tom: "It's crap -
-jumpy, slow").** Two causes. This client drew every card at once, which is now
-fixed in `9eab789` and waiting on the device check. Every list arrives whole
-and the posters come full size; that part is core and server work, now under
-way.
+**In progress (2026-12-22): large lists, redesigned (Tom).** Lists may hold
+tens of thousands of titles. They must load asynchronously, never lock the
+screen, never jump, scroll smoothly, and let the user leave at any time.
+Tom: "DON'T spin the main thread loading, even in JS." `9eab789`
+(virtualised grid) only fixed drawing; whole-list loads still block.
 
-1. **Now:** the release APK of `9eab789` is building in the background
-   (forced bundle, then `assembleRelease`). Core's `dist` changed to
-   `e887c248a9de` (uncommitted paged API) while it built, so check which core
-   the bundle holds before quoting numbers.
-2. Install it on the A85 (on adb at `10.0.1.105`, mDNS
-   `adb-A85-SERIAL-1-AD8TWM`) and run the scratchpad's `measure.sh after`.
-   Send Tom the before-and-after table.
-3. Device checks still owed for `9eab789`:
-   - scrolling and pull to refresh on every grid screen;
-   - search keeping its focus while results arrive;
-   - the filter staying responsive while typing;
-   - rows re-cut after a rotation.
-4. When core answers (see Waiting), switch the grids to core's paged API with
-   a fallback to whole lists, red first.
+The design:
+1. A screen draws its header and fixed-size placeholders at once; loads are
+   cancelled on leaving.
+2. The server sorts and pages; the total comes with the first answer.
+3. The list is drawn at full height from the start. Cards have a fixed size
+   (artwork box, one title line, one detail line), so nothing moves.
+4. Windows load around the visible rows by position (offset), and far ones
+   are dropped. A fling, the scrollbar or the alphabet strip jumps.
+5. Artwork at 320/480 px through core's `artworkUrls(ref, width)`, at low
+   priority, cancelled off screen.
+6. No JavaScript task over a few ms: paging keeps answers small; shard reads,
+   folding, `find` and sorting run in yielding, cancellable slices (core).
+7. Gate: a 50,000-title fake on the A85. First frame within 300 ms, no frame
+   over 100 ms while scrolling or loading, a tab switch mid-load acts at
+   once. Measure before showing Tom.
+
+Next, in order:
+1. Fix the ten call sites core's article cut (`685cf19`) broke: the article
+   list comes from the shard cache (`articles` or `readArticles()`), with a
+   saved copy for offline, passed as `() => shards.articles ?? saved`. Also
+   pass it to `MachaMediaApi` (third argument, `api/media.ts:36`), which
+   does not fail to compile without it. The root is `MachaProvider`'s
+   `services`.
+2. Try FlashList v2 against FlatList on the 50,000 fake (Tom: "Test
+   FlashList. If it's the usual vendor shite we write our own.").
+3. Build the windowed grid on core's fakes, falling back to whole lists on
+   `isCatalogueListsUnsupported`.
+
+**The A85 stays on `0.14.1-core0.24` (Tom, 2026-12-22).** An APK of
+`9eab789` built without prebuild broke it: `android/` predated the
+trust-anchor plugin, Android 12 rejected the nodes' ISRG chain, and every
+request failed as "No Macha endpoint answered". See *Devices*. A prebuilt
+arm64 APK exists, untested, at
+`android/app/build/outputs/apk/release/app-release.apk`. The numbers measured
+on the broken build are void. The baseline below stands.
 
 **A85 baseline, old build `0.14.1-core0.24`, Films (667), 2026-12-22:**
 blank at 3 s with no spinner; cards between 3 and 6 s; 8 swipes reached only
 the "A" titles; 44% janky frames; 90th, 95th and 99th percentile frames of
-650, 800 and 1050 ms. The script, the scratchpad's `measure.sh`, cold-starts
-the app and opens Films. It gates every tap on focus, takes screenshots at 1,
-3 and 6 s, swipes 8 times, then reads `gfxinfo`.
+650, 800 and 1050 ms. The scratchpad's `measure.sh` cold-starts the app,
+opens Films (taps gated on focus), screenshots at 1, 3 and 6 s, swipes 8
+times, then reads `gfxinfo`.
 
 **Waiting on others:**
 
-- **Core** (session "Macha Client Core") has the paged API in `dist`, not
-  committed or released:
-  - `mediaListApi.page/newest/byId`, the `PagedList` class, and
-    `catalogueShards.refresh/find`;
-  - `CATALOGUE_LISTS_UNSUPPORTED_CODE` until a node serves the routes;
-  - `IGNORED_TITLE_WORDS` is to be removed. This client does not use it, and
-    tsc is clean on `e887c248a9de`.
-
-  I asked core to:
-  - export the classes so this client's root can wire them;
-  - say the order `find` returns hits in;
-  - report the size of the first refresh, and allow it in the background on
-    Wi-Fi;
-  - give `byId`'s batch limit;
-  - export a predicate for "routes unsupported".
-
-  Core agreed to all of them. The paged API is core commit `5af4491` (dist
-  `e887c248a9de`). Wire it by hand: `new MachaMediaListApi(catalogue)` and
-  `new CatalogueShardCache(catalogue, store?)`, where `catalogue` is the
-  `ClusterCatalogueApi`.
-  - `byId` splits requests into batches of 100 and drops missing ids, so
-    match results by id, not by position.
-  - Shards are about 17 MB of JSON on live-a. The store port is
-    `read`/`write`/`keep`; back it with files, keyed per cluster, cleared at
-    sign-out.
-  - **Core `1bbe19d` landed; the switch is unblocked:**
-    - `find(kind, text, sort)` takes the six sorts; an unknown year or date
-      sorts last.
-    - `refresh(onProgress)` reports `(left, total)`, and `left` can rise again.
-    - `isCatalogueListsUnsupported(error)` covers `page`, `newest`, `byId`
-      and `refresh`; fall back to the whole lists on it.
-    - Build the shard cache in this client's root with a file store; core's
-      `createMachaServices` builds it without one.
-  - **Next in core (approved by Tom): the article cut.**
-    `IGNORED_TITLE_WORDS` goes, and helper signatures may change. Core will
-    send the exact changes before building `dist`. This client calls:
-    - `compareIndexedTitles`, `isSearchable` and `searchTerm` in
-      `api/offlineLibrary.ts`;
-    - `isSearchable` and `orderMedia` in `app/search.tsx`;
-    - `orderMedia` in `ui/Library.tsx` and `app/music/index.tsx`.
-
-    Offline needs a usable article list: the last one received, or a
-    default.
-
-  Core also has size-aware `artworkUrls()` to do.
-- **Server** (session "Macha"): sorted, paged `catalogue/items`, `ancestors`,
-  shards, and artwork in about four sizes. They come after 0.97.3 and before
-  0.98.0.
+- **Core** ("Macha Client Core"), all on develop, unreleased, tested against
+  fakes only (field names may move):
+  - `5af4491` paged API; `1bbe19d` `find(kind, text, sort)`,
+    `refresh(onProgress)`, `isCatalogueListsUnsupported`, shard store port
+    `read`/`write`/`keep`; `685cf19` article cut (`TitleArticles` required
+    last argument; no built-in default, Tom's ruling).
+  - Wire by hand: `new MachaMediaListApi(catalogue)`,
+    `new CatalogueShardCache(catalogue, store?)`. `byId` batches by 100 and
+    drops missing ids: match by id. Shards are about 17 MB of JSON on live-a;
+    back the store with files per cluster, cleared at sign-out.
+  - In `dist`, uncommitted: `MachaConnectionError.original`, with the error
+    logged on `route-endpoint-failed`; `artworkUrls(ref, width?)`; session
+    errors no longer charged as unreachable.
+  - `7262eca` pushed with those; `dist` is built from it.
+  - Core owes: a windowed list, sliced work, a 50,000-title fake (started).
+    It cannot split `JSON.parse` of one shard: **measure a 270 KB shard's
+    parse on the A85**. If it is over budget, the fix is smaller server
+    answers or the windowed list alone, not core.
+  - Asked: a windowed list by offset (`window(start, count)`), no long JS
+    tasks, a 50,000-title fake. Asked to warn before rebuilding `dist`.
+- **Server** ("Macha"): sorted, paged `catalogue/items`, now asked for
+  `offset` too; `ancestors`; shards; artwork in six widths (160, 320, 480,
+  720, 1280, 1920; a missing size answered with the next larger). After
+  0.97.3.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2.
 
@@ -145,10 +142,22 @@ A85 playback is mine now that it is on adb.
 
 ### Decisions
 
-- **2026-12-22, Tom: the server makes artwork in about four common sizes,
-  for every client.** Grid cards (about 320 px on the A85) download full
-  posters. Suggested widths: 160, 320, 640 and 1280 px. This client asks
-  core for a pixel width; it builds no URLs.
+- **2026-12-22, Tom: large lists are redesigned** (see *Resume here*).
+  Async, no lock-up, no jumping, smooth scrolling, leave at any time, and no
+  long JavaScript task while loading. Reason: tens of thousands of titles,
+  and whole-list loads froze the A85 for seconds at 667.
+  - The server serves windows by `offset` as well as by cursor. In its
+    design: an offset past the end answers 200 with no items and the current
+    total; offset with cursor is 400 `bad_query`; a bad offset is 400
+    `bad_offset`; positions move as the catalogue changes, so resize from
+    each answer's total.
+  - Try FlashList v2; if it disappoints, write our own list.
+  - Build now on core's fakes, falling back to whole lists on old nodes.
+  - The A85 stays on 0.14.1 until the new lists are ready.
+- **2026-12-22, Tom: the server makes artwork in six widths for every
+  client:** 160, 320, 480, 720, 1280 and 1920 px. Aspect is kept, nothing is
+  upscaled, and a size not yet made is answered with the next larger. This
+  client asks core for a width in device pixels; it builds no URLs.
 - **2026-12-22, Tom: the in-title filter matches anywhere in the title.**
   Core runs it over cached catalogue shards. The server keeps only
   `title_prefix` and relevance-ordered search.
@@ -355,7 +364,14 @@ pattern, and neither does `cmd statusbar collapse` or `KEYCODE_BACK`:
 
 Deploy with `adb -s <device> install -r android/app/build/outputs/apk/release/app-release.apk`
 after `npx expo prebuild --platform android` and a Gradle `assembleRelease`.
-**Do not skip prebuild after a version bump.** Every command needs `-s`.
+**Always prebuild first**, not only after a version bump: `android/` is
+generated and ignored by git, so it misses any plugin added since it was made.
+**Before installing, check the trust anchor is in the APK:**
+`aapt2 dump xmltree --file AndroidManifest.xml <apk> | grep networkSecurityConfig`
+must print a line. Without it Android 12 (the A85) does not trust the
+nodes' ISRG Root X2 chain and every request fails as "No Macha endpoint
+answered" (2026-12-22: a grid build without prebuild broke the A85; 0.14.1
+was restored). Every command needs `-s`.
 **After a core change, force the JS bundle:** `./gradlew
 :app:createBundleReleaseJsAndAssets --rerun` before `assembleRelease`.
 Through the `file:` link Gradle sees no input change and reuses the old
