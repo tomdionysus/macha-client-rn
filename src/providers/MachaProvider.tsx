@@ -42,7 +42,7 @@ import { Connectivity } from '../state/connectivity';
 import { OfflineLibrary } from '../api/offlineLibrary';
 import { TitleArticlesSource } from '../api/titleArticles';
 import { slowLists } from '../api/slowLists';
-import { LagMonitor, probeLists, type ProbeHost } from '../bench/listProbe';
+import { filterLoop, LagMonitor, probeLists, type PauseKind, type ProbeHost, type ShardSource } from '../bench/listProbe';
 import { DownloadManager } from '../downloads/DownloadManager';
 import { MusicLibraryStore } from '../state/musicLibrary';
 import { PlaylistStore } from '@machafoundation/core';
@@ -183,10 +183,17 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   // App-wide, outliving service rebuilds.
   const connectivity = useMemo(() => new Connectivity(), []);
   // One budget for all long work, so the thread that draws is never held.
-  // A timer, not a resolved promise: the host must get a new task.
+  // Each slice gives way through an idle callback: touches, timers and React's
+  // work run first, and unlike a timer it does not wait for the next frame
+  // (on the A85 a typed find took 100 ms this way and 300 ms by timer, with
+  // no frame worse while scrolling).
   const fake = useMemo(fakeLists, []);
   const slices = useMemo(
-    () => new TimeSlices(() => performance.now(), () => new Promise<void>((resolve) => setTimeout(resolve, 0))),
+    () =>
+      new TimeSlices(
+        () => performance.now(),
+        () => new Promise<void>((resolve) => { requestIdleCallback(() => resolve()); }),
+      ),
     [],
   );
   /** Sessions a previous process left open, waiting for a seeded registry. */
@@ -268,20 +275,26 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     const probeLag = new LagMonitor(host);
     lag.start();
     probeLag.start();
-    // The root's slicing, with every yield counted.
-    let yields = 0;
-    const counted = new TimeSlices(host.now, () => {
-      yields += 1;
-      return host.tick();
-    });
-    const probe = setTimeout(() => {
-      probeLists(fake, (source) => new CatalogueShardCache(source, counted), () => yields, probeLag, host).catch((error: unknown) =>
-        host.log(`macha-probe failed ${String(error)}`),
-      );
-    }, 60_000);
+    // Two ways to pause a slice. A timer waits for the next frame on React
+    // Native; an idle callback runs once the scheduler has nothing more urgent.
+    const timeout: PauseKind = { name: 'timeout', pause: host.tick };
+    const idle: PauseKind = {
+      name: 'idle',
+      pause: () => new Promise<void>((resolve) => { requestIdleCallback(() => resolve()); }),
+    };
+    const cache = (source: ShardSource, pause: () => Promise<void>) =>
+      new CatalogueShardCache(source, new TimeSlices(host.now, pause));
+    const failed = (error: unknown) => host.log(`macha-probe failed ${String(error)}`);
+    // The probe a minute in; then the typed find on a loop, each kind for 15 s,
+    // while the grid is scrolled.
+    const timers = [
+      setTimeout(() => probeLists(fake, cache, [timeout, idle], probeLag, host).catch(failed), 60_000),
+      setTimeout(() => filterLoop(fake, cache, timeout, 15_000, probeLag, host).catch(failed), 100_000),
+      setTimeout(() => filterLoop(fake, cache, idle, 15_000, probeLag, host).catch(failed), 130_000),
+    ];
     const report = setInterval(() => host.log(`macha-probe lag longest-task-ms=${lag.take()}`), 2000);
     return () => {
-      clearTimeout(probe);
+      timers.forEach(clearTimeout);
       clearInterval(report);
       lag.stop();
       probeLag.stop();

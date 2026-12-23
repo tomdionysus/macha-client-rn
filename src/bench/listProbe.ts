@@ -8,7 +8,7 @@ export interface ProbeHost {
   log(line: string): void;
 }
 
-type ShardSource = Pick<CatalogueListApi, 'shards' | 'shard'>;
+export type ShardSource = Pick<CatalogueListApi, 'shards' | 'shard'>;
 
 /**
  * The longest the JavaScript thread went without a turn, measured by how late
@@ -47,61 +47,137 @@ export class LagMonitor {
   }
 }
 
+/** One way for a slice to give the thread back. */
+export interface PauseKind {
+  name: string;
+  pause(): Promise<void>;
+}
+
+/**
+ * A pause that counts itself and the longest slice between pauses: the time
+ * from one pause resolving to the next being asked for.
+ */
+export class CountedPause {
+  private count = 0;
+  private longest = 0;
+  private resumed: number;
+
+  constructor(
+    private readonly kind: PauseKind,
+    private readonly now: () => number,
+  ) {
+    this.resumed = now();
+  }
+
+  readonly pause = async (): Promise<void> => {
+    this.longest = Math.max(this.longest, this.now() - this.resumed);
+    this.count += 1;
+    await this.kind.pause();
+    this.resumed = this.now();
+  };
+
+  /** Pauses and the longest slice since the last call. */
+  take(): string {
+    const line = `yields=${this.count} longest-slice-ms=${tenths(this.longest)}`;
+    this.count = 0;
+    this.longest = 0;
+    this.resumed = this.now();
+    return line;
+  }
+}
+
+type CacheOver = (source: ShardSource, pause: () => Promise<void>) => CatalogueShardCache;
+
+/** Every shard read once and held, so timings leave out the fake building them. */
+async function heldSource(lists: CatalogueListApi): Promise<ShardSource> {
+  const index = await lists.shards();
+  const held = new Map<string, Awaited<ReturnType<CatalogueListApi['shard']>>>();
+  for (const ref of index.shards) held.set(ref.id, await lists.shard(ref.id));
+  return { shards: async () => index, shard: async (id) => held.get(id)! };
+}
+
 /**
  * Times, on the device, what core cannot slice or has sliced: one shard's
- * `JSON.parse`, 10,000 collator comparisons, 50,000 clock reads, a whole refresh, and a find with
- * text and with none, each with the longest task seen while it ran. Every
- * shard is read first, and `cache` makes the cache over what was read, so the
- * timings leave out the fake building them. Written as `macha-probe` lines.
+ * `JSON.parse`, 10,000 collator comparisons, 50,000 clock reads, then for each
+ * kind of pause, 100 empty pauses, a whole refresh and a typed find, each with
+ * the longest gap the lag monitor saw and the longest slice. Written as
+ * `macha-probe` lines.
  */
 export async function probeLists(
   lists: CatalogueListApi,
-  cache: (source: ShardSource) => CatalogueShardCache,
-  /** How many times the cache's slices have yielded so far. */
-  yields: () => number,
+  cache: CacheOver,
+  kinds: PauseKind[],
   lag: LagMonitor,
   host: ProbeHost,
 ): Promise<void> {
-  const timed = async <T>(name: string, work: () => Promise<T>, detail: (result: T) => string) => {
+  const timed = async <T>(name: string, counted: CountedPause, work: () => Promise<T>, detail: (result: T) => string) => {
     // Let the monitor record whatever ran before, so it is not charged here.
     await host.tick();
     await host.tick();
     lag.take();
-    const yielded = yields();
+    counted.take();
     const started = host.now();
     const result = await work();
     const ms = tenths(host.now() - started);
-    host.log(`macha-probe ${name} ms=${ms} longest-task-ms=${lag.take()} yields=${yields() - yielded} ${detail(result)}`);
+    host.log(`macha-probe ${name} ms=${ms} longest-task-ms=${lag.take()} ${counted.take()} ${detail(result)}`);
   };
 
-  const index = await lists.shards();
-  const held = new Map<string, Awaited<ReturnType<CatalogueListApi['shard']>>>();
-  for (const ref of index.shards) held.set(ref.id, await lists.shard(ref.id));
-  const source: ShardSource = {
-    shards: async () => index,
-    shard: async (id) => held.get(id)!,
-  };
+  const source = await heldSource(lists);
+  const index = await source.shards();
+  const first = await source.shard(index.shards[0]!.id);
 
-  const text = JSON.stringify(held.get(index.shards[0]!.id));
+  const text = JSON.stringify(first);
   let started = host.now();
   const parsed = JSON.parse(text) as unknown[];
-  host.log(`macha-probe shard-parse ms=${tenths(host.now() - started)} chars=${text.length} items=${parsed.length} shards=${held.size}`);
+  host.log(`macha-probe shard-parse ms=${tenths(host.now() - started)} chars=${text.length} items=${parsed.length} shards=${index.shards.length}`);
 
   const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
   started = host.now();
   for (let i = 0; i < 10_000; i += 1) collator.compare('Meadow 12', 'Meadow 13');
   host.log(`macha-probe collator-10000 ms=${tenths(host.now() - started)}`);
 
-  // The clock the slices read, which find() reads once a title.
   started = host.now();
   let last = 0;
   for (let i = 0; i < 50_000; i += 1) last = host.now();
   host.log(`macha-probe clock-50000 ms=${tenths(last - started)}`);
 
-  const shards = cache(source);
-  await timed('refresh', () => shards.refresh(), () => '');
-  await timed('find-typed', () => shards.find('movie', 'mead'), (items) => `items=${items.length}`);
-  await timed('find-empty', () => shards.find('movie', ''), (items) => `items=${items.length}`);
+  for (const kind of kinds) {
+    const counted = new CountedPause(kind, host.now);
+    await timed(`pause-100 kind=${kind.name}`, counted, async () => {
+      for (let i = 0; i < 100; i += 1) await counted.pause();
+    }, () => '');
+    const shards = cache(source, counted.pause);
+    await timed(`refresh kind=${kind.name}`, counted, () => shards.refresh(), () => '');
+    await timed(`find-typed kind=${kind.name}`, counted, () => shards.find('movie', 'mead'), (items) => `items=${items.length}`);
+  }
+}
+
+/**
+ * Runs the typed find over and over for `ms`, so the grid can be scrolled
+ * while it works. Logs how many finds finished and the longest gap and slice.
+ */
+export async function filterLoop(
+  lists: CatalogueListApi,
+  cache: CacheOver,
+  kind: PauseKind,
+  ms: number,
+  lag: LagMonitor,
+  host: ProbeHost,
+): Promise<void> {
+  const source = await heldSource(lists);
+  const counted = new CountedPause(kind, host.now);
+  const shards = cache(source, counted.pause);
+  await shards.refresh();
+  host.log(`macha-probe filter-loop start kind=${kind.name}`);
+  lag.take();
+  counted.take();
+  const started = host.now();
+  let finds = 0;
+  while (host.now() - started < ms) {
+    await shards.find('movie', 'mead');
+    finds += 1;
+  }
+  host.log(`macha-probe filter-loop kind=${kind.name} finds=${finds} ms=${tenths(host.now() - started)} longest-task-ms=${lag.take()} ${counted.take()}`);
 }
 
 function tenths(ms: number): number {
