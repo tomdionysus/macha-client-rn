@@ -81,13 +81,24 @@ item for absolute artwork URLs, a summary per item, then the sort. Music's
     | artists | 155 | 85 KB | 12 ms | 5 ms |
     | tracks | 3490 | 4.1 MB | 68 ms | 100 ms |
 
-  - Sent to core, with two asks: a sliced `orderMedia`, and reading
-    today's nodes in smaller pages with the joins sliced (albums and tracks
-    first). Waiting on core's answer. The Tizen TV client has the numbers.
+  - Core takes (2026-12-23), names not final, **do not code against them
+    until core sends them**:
+    1. a sliced `orderMedia` (same arguments plus `TimeSlices` and a signal,
+       returning a promise), so Library and Music sort in an effect, not in
+       render;
+    2. `MachaMediaApi` takes `TimeSlices` as a fourth argument
+       (`src/api/media.ts:39` passes the provider's);
+    3. a public `TimeSlices.map(items, make, signal)`.
+    It also builds each album's context once, not once per track. Smaller
+    pages only if the next timing calls for it. After it lands, core wants
+    the same table again. The Tizen TV client has the numbers; its Samsung
+    is off until Tom turns it on.
   - Scripts: scratchpad `measure-live.sh <run>`. APKs: `apks/live-lag.apk`
-    and `apks/live-whole.apk`. The probe code is uncommitted.
+    and `apks/live-whole.apk`. The probe code is uncommitted; Tom asked whether it may be committed (no answer yet).
 - Next, mine:
-  1. Trace the 260-343 ms launch tasks.
+  1. Trace the 260-343 ms launch tasks (in progress: log each stall over
+     50 ms the moment it ends, beside marks at bundle start, hydration and
+     Home's load, and read logcat around them).
   2. Move TV and Music onto the windowed grid.
   3. Wire core's sliced sort and paging when they land.
   4. Measure again on live nodes before showing Tom.
