@@ -8,6 +8,141 @@ Newest first.
 
 ---
 
+## 2026-12-23: live nodes on the A85, launch and list loads
+
+Tom: "The client still locks up while loading on the phone." Test builds with
+`EXPO_PUBLIC_MACHA_LAG_LOG=1` against live macnessa, scratchpad
+`measure-live.sh <run>`; results under scratchpad `a85/live/`.
+
+- **Measured on the A85, live macnessa (2026-12-23):**
+  - 99th-percentile frame on 0.14.1: Films 500 ms, TV 700 ms, Music 200 ms.
+    On develop (whole-list fallback): 89-105 ms. Films shows placeholders
+    within 1 s, then its 672 films.
+  - The whole-list split before core's slices (`probeWholeLists`, test
+    builds with `EXPO_PUBLIC_MACHA_LAG_LOG=1` only). "Task" is the longest
+    the thread was held during core's call; "sort" is `orderMedia` in one go:
+
+    | list | items | JSON | task | sort |
+    |---|---|---|---|---|
+    | movies | 672 | 789 KB | 15 ms | 15 ms |
+    | shows | 147 | 173 KB | 15 ms | 3 ms |
+    | albums | 787 | 912 KB | 72 ms | 30 ms |
+    | artists | 155 | 85 KB | 12 ms | 5 ms |
+    | tracks | 3490 | 4.1 MB | 68 ms | 100 ms |
+
+  - **Launch trace** (`apks/live-trace.apk`, two cold starts, results in
+    scratchpad `a85/live/trace/`). Three pauses of 170-290 ms on Home:
+    1. about 250 ms from the provider's first render: hydration, then
+       `generation` 0 and 1, so the services are built twice;
+    2. 170-255 ms straight after, ending just before `generation` 2 (a
+       third build of the services);
+    3. 270-290 ms ending as Home's `media.home()` answers (movies, shows and
+       albums whole, at once), then 70-100 ms pauses while the rails draw.
+    So every launch builds the services three times and reloads each screen
+    on every build (the P2 "generation bump" defect, measured). The probe
+    effect also restarts on each build, which is why each pause was logged
+    once per loop.
+- **Core's sliced lists (dist at `3394a34`, hash `926c2b18d232`):**
+  `new MachaMediaApi(catalogue, slices, artworkHost?, articles?)` (slices
+  required; whole lists fail at run time without it),
+  `orderMediaInSlices(items, key, sorts, articles, slices, signal?)`,
+  `slices.map(items, make, signal?)`. `MediaSort.order()` is gone. Tracks of
+  one album share one `musicContext`: never change it in place. JSON.parse
+  and the artwork-URL copy are still one task per response.
+  - **Wired, uncommitted:** `MediaApi` passes the provider's `slices` to
+    core; the services expose `slices`; `useOrderedMedia` (new hook) sorts
+    in slices in an effect, keeping the previous order until the new one is
+    ready, for `Library` and search; Music sorts its tracks in the load (it
+    sorted 3,490 tracks in every render, unmemoised). Gates: TSC-OK, 436/436.
+  - **Measured on the A85 (`apks/live-sliced.apk`, scratchpad
+    `a85/live/sliced` and `s1`, `s2`), ms, two runs:**
+
+    | list | load | core task | sort once | sliced (task) | parse |
+    |---|---|---|---|---|---|
+    | movies 672 | 360 | 70-79 | 19 | 22 (13) | 13 |
+    | shows 147 | 97-101 | 13-17 | 3.4 | 4 (0-10) | 2.7 |
+    | albums 787 | 613-637 | 75-80 | 35 | 45-49 (12.5) | 15 |
+    | artists 155 | 572-602 | 23 | 4-5 | 5-6 (0) | 2.1 |
+    | tracks 3490 | 988-1035 | 201-211 | 128-131 | 157 (16-17) | 78-80 |
+
+    The sliced sort holds the thread 12-17 ms at most. Core's own call holds
+    it longer than on the old dist (movies 15 to 79, tracks 68 to 211),
+    more than parse alone explains: sent to core. A tab tap now pauses 85 ms
+    at most (was 60-110); 99th-percentile frames 81-105 ms, unchanged. The
+    launch pauses are unchanged; the third (266-283 ms, as `home()`
+    answers) is core's to look at, the first two are ours. Tracks' parse
+    alone is 80 ms, so whole tracks cannot meet the budget without pages.
+- **Core's paged whole lists (dist at `008a8ec`, hash `3277b548ee82`):**
+  whole lists are read from the node in pages of 200 (a guess), each parsed
+  in its own task; no API change. Core showed the load-task column above
+  reads low and is not comparable: the probe took the monitor's figure
+  before its tick had recorded the last task. Mended: two ticks before
+  `take()`, for the load and the sliced sort.
+- **Launch fix (`MachaProvider.tsx`, `138c7e5`):** screens reload once,
+  when a started session first becomes ready (`awaitingSession`, set in the
+  seeding effect; `ready` drops only in core's `start()`, so no storm), and
+  when endpoints go empty. On access, only when `mayRequestMedia(access)`
+  flips; `unknown` to `granted` no longer reloads.
+- **Raw page-size probe (`probeRawLists`):** movies and tracks straight from
+  a node with the session's fetch, no core mapping, at no limit, 100, 200
+  and 500, following `next_cursor`: pages, chars, wall time, longest parse,
+  longest task. Core sets its page size from it.
+- **Measured on the A85 (`apks/live-paged.apk`, live macnessa, scratchpad
+  `a85/live/paged1`, `paged2`), ms, run 1 / run 2:**
+  - Raw from the node (no core mapping; task = longest from first request
+    to end):
+
+    | list | limit | pages | wall | parse | task |
+    |---|---|---|---|---|---|
+    | movies | none | 1 | 309/571 | 29/20 | 58/58 |
+    | movies | 100 | 7 | 561/967 | 17/13 | 26/22 |
+    | movies | 200 | 4 | 467/710 | 19/16 | 36/34 |
+    | movies | 500 | 2 | 331/514 | 15/17 | 50/52 |
+    | tracks | none | 1 | 815/1045 | 87/90 | 163/174 |
+    | tracks | 100 | 35 | 3603/5250 | 9/9 | 38/27 |
+    | tracks | 200 | 18 | 2314/3054 | 10/10 | 29/29 |
+    | tracks | 500 | 7 | 1389/1604 | 21/17 | 39/40 |
+
+    The task does not fall below 22-38 ms at any page size though the
+    parse falls to 9 ms; each page adds 100-150 ms of round trip, in
+    series. The raw answer is 1.76x the summaries' JSON.
+  - Core's paged whole lists (load wall, longest task): movies 545/927,
+    39/35; shows 108/207, 14/22; albums 676/775, 28/34; artists 596/383,
+    22/16; tracks 2605/3538, 36/41 (3x the whole answer's wall time).
+  - Launch: generations 0 and 1 only (the third build is gone). Pauses:
+    260-265 from the first render (hydration), 184-313 around generation
+    1, 246-251 ending as `home()` answers (unchanged by the pages; asked
+    core), then 80-118 while the rails draw.
+  - Tab taps: stalls 54-81. 99th-percentile frames: Films 85-89, TV
+    93-125, Music 77-93, Home 105-125.
+  - Sent to core. The A85 is back on 0.14.1 (4/4), stay-awake off.
+- Committed and pushed (Tom, 2026-12-23): the slices wiring,
+  `useOrderedMedia` and the launch fix (`138c7e5`), the probe and marks
+  (`f952d38`). Scripts: scratchpad `measure-live.sh <run>`.
+- **The A85 runs develop (Tom, 2026-12-23: "Build a production from
+  develop and install it"):** a release build of `01174f5`, no probe flag,
+  core linked at `008a8ec` (dist hash `3277b548ee82`); versionName 0.14.1,
+  versionCode 1401, APK sha256 `47d55d0d5034...` (scratchpad
+  `apks/develop-01174f5.apk`); 4/4 reachable; stay-awake off. The S23 stays
+  on 0.14.1-core0.24. Test builds go on the A85 only with this build put
+  back afterwards, not 0.14.1.
+
+- **Launch split, measured (`apks/live-marks.apk`, scratchpad
+  `a85/live/marks1`, `marks2`):** service and account-store builds take
+  0.1-0.2 ms, so they are not the cost. Home's pause is drawing, not core:
+  `home()` resolves, Home renders 1 ms later, and a 245-255 ms stall starts
+  there. Pauses 1 (259-283 ms, first mount after hydration) and 2 (160-299
+  ms, session ready) are React rendering; Home re-renders 4-5 times in each.
+- **Rails fix (`f08c13b`, committed, not pushed):** rails memoised;
+  `MediaRow` draws the cards on screen plus one (was FlatList's default 10
+  per rail); one stable gutter component (an inline one remounted every
+  gutter on each render); launch marks. Measured (`apks/live-rails.apk`,
+  `a85/live/rails1`, `rails2`): Home's pause 245-255 to 123-129 ms, Home's
+  99th-percentile frame 105-125 to 57-69 ms; pauses 1 and 2 unchanged.
+  The A85 is back on `apks/develop-01174f5.apk` (4/4), stay-awake off.
+
+---
+
 ## 2026-12-23: windowed lists on the A85, FlatList against FlashList
 
 All on the A85 (`...5410`), a fake catalogue of 50,000 films answering after
