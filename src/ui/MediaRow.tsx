@@ -49,6 +49,11 @@ export function MediaRow({ title, items, onOpen, shape, progress, onRemove, onSe
           // Card plus gutter is one snap unit, so flicks settle on whole cards.
           snapToInterval={cardWidth + space.md}
           decelerationRate="fast"
+          // Only what fits, plus one: three rails at the default ten drew 30
+          // cards in one task on Home's first answer (about 250 ms on the A85).
+          initialNumToRender={cardsOnScreen(viewport, cardShape) + 1}
+          maxToRenderPerBatch={cardsOnScreen(viewport, cardShape)}
+          windowSize={3}
           renderItem={({ item }) => (
             <MediaCard
               item={item}
@@ -59,18 +64,31 @@ export function MediaRow({ title, items, onOpen, shape, progress, onRemove, onSe
               onRemove={onRemove}
             />
           )}
-          ItemSeparatorComponent={() => <View style={{ width: space.md }} />}
+          ItemSeparatorComponent={Gutter}
         />
       )}
     </View>
   );
 }
 
+/** Cards visible per screen width, by shape, before the width cap. */
+function perScreen(shape: CardShape): number {
+  return shape === 'still' ? 1.35 : ASPECT[shape] === 1 ? 2.4 : 2.6;
+}
+
 function railCardWidth(viewport: number, shape: CardShape): number {
   const available = viewport - space.lg * 2;
-  // Cards visible per screen width, by shape.
-  const perScreen = shape === 'still' ? 1.35 : ASPECT[shape] === 1 ? 2.4 : 2.6;
-  return Math.round(Math.min(available / perScreen, shape === 'still' ? 320 : 190));
+  return Math.round(Math.min(available / perScreen(shape), shape === 'still' ? 320 : 190));
+}
+
+/** Whole or partial cards on screen at once. */
+function cardsOnScreen(viewport: number, shape: CardShape): number {
+  return Math.ceil(viewport / (railCardWidth(viewport, shape) + space.md));
+}
+
+/** One component for every rail, so a render does not remount the gutters. */
+function Gutter() {
+  return <View style={styles.gutter} />;
 }
 
 const styles = StyleSheet.create({
@@ -90,6 +108,9 @@ const styles = StyleSheet.create({
   },
   rail: {
     paddingHorizontal: space.lg,
+  },
+  gutter: {
+    width: space.md,
   },
   empty: {
     ...typography.caption,

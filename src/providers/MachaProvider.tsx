@@ -160,6 +160,9 @@ interface MachaContextValue extends MachaServices {
   generation: number;
 }
 
+/** Test builds that log the main thread's stalls and launch marks. */
+const LAG_LOG = process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1';
+
 const MachaContext = createContext<MachaContextValue | undefined>(undefined);
 
 export function useMacha(): MachaContextValue {
@@ -272,6 +275,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const { services, titleArticles } = useMemo(() => {
+    const buildStarted = performance.now();
     const auth = sessions;
     const catalogue = new ClusterCatalogueApi(router, auth);
     const playbackApi = new ClusterPlaybackApi(router, auth, sessionLedger);
@@ -297,6 +301,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       lists: new MachaMediaListApi(fake ?? catalogue),
       slices,
     };
+    if (LAG_LOG) console.log(`macha-probe mark services-built ms=${(performance.now() - buildStarted).toFixed(1)} at=${Math.round(buildStarted)}`);
     return { services: built, titleArticles: articles };
     // `generation` is deliberate: reconfiguring must hand screens fresh services.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -437,11 +442,14 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   // Apart from `services`, so a sign-in does not rebuild the download manager.
   const accountStores = useMemo<AccountStores>(() => {
     const client = clientId || 'anonymous';
-    return {
+    const buildStarted = performance.now();
+    const stores = {
       continueWatching: new ContinueWatchingStore(client, username),
       queue: new PlaybackQueueStore(client, username),
       playlists: new PlaylistStore(client, username),
     };
+    if (LAG_LOG) console.log(`macha-probe mark account-stores-built ms=${(performance.now() - buildStarted).toFixed(1)} at=${Math.round(buildStarted)}`);
+    return stores;
     // `generation` for the same reason as above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId, username, generation]);

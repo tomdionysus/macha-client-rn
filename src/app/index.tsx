@@ -32,11 +32,30 @@ export default function HomeScreen() {
   const openMedia = useOpenMedia();
   const downloads = useDownloads();
 
-  const home = useAsync((signal) => media.home(signal), [media, generation]);
+  if (process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1') console.log(`macha-probe mark home-render at=${Math.round(performance.now())}`);
+  const home = useAsync(async (signal) => {
+    const value = await media.home(signal);
+    // Before the render, so a pause can be split between core's call and the
+    // rails' first drawing (the `home-value` mark below comes after it).
+    if (process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1') console.log(`macha-probe mark home-resolved at=${Math.round(performance.now())}`);
+    return value;
+  }, [media, generation]);
   const [resumable, setResumable] = useState<PlaybackProgress[]>(() => continueWatching.list());
   useEffect(() => {
     if (process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1') console.log(`macha-probe mark home-value=${home.value ? 'set' : 'none'} at=${Math.round(performance.now())}`);
   }, [home.value]);
+
+  // Each rail sorts a whole list to keep its newest few: once per answer, not
+  // on every render.
+  const rails = useMemo(
+    () =>
+      home.value && {
+        movies: newestCatalogueFirst(home.value.movies).slice(0, RAIL_LIMIT),
+        shows: newestCatalogueFirst(home.value.shows).slice(0, RAIL_LIMIT),
+        albums: newestCatalogueFirst(home.value.albums).slice(0, RAIL_LIMIT),
+      },
+    [home.value],
+  );
 
   const refresh = useCallback(() => {
     setResumable(continueWatching.list());
@@ -118,21 +137,21 @@ export default function HomeScreen() {
           ) : null}
           <MediaRow
             title="Films"
-            items={newestCatalogueFirst(home.value.movies).slice(0, RAIL_LIMIT)}
+            items={rails?.movies ?? []}
             onOpen={openMedia}
             onSeeAll={() => router.navigate('/movies')}
             emptyLabel={describeEmptyLibrary('films', problems).title}
           />
           <MediaRow
             title="TV"
-            items={newestCatalogueFirst(home.value.shows).slice(0, RAIL_LIMIT)}
+            items={rails?.shows ?? []}
             onOpen={openMedia}
             onSeeAll={() => router.navigate('/shows')}
             emptyLabel={describeEmptyLibrary('series', problems).title}
           />
           <MediaRow
             title="Music"
-            items={newestCatalogueFirst(home.value.albums).slice(0, RAIL_LIMIT)}
+            items={rails?.albums ?? []}
             onOpen={openMedia}
             onSeeAll={() => router.navigate('/music')}
             emptyLabel={describeEmptyLibrary('albums', problems).title}
