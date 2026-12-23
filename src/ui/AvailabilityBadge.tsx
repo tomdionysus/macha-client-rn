@@ -1,7 +1,8 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { MediaSummary } from '../types';
 import { availabilityMarker, mayPlay } from '../playback/availability';
-import { useMacha } from '../providers/MachaProvider';
+import { useCardServices } from '../providers/MachaProvider';
 import { BlockedIcon, QuestionIcon, WarningIcon } from './Icons';
 import { colors, radius, space } from './theme';
 
@@ -18,8 +19,7 @@ export function AvailabilityBadge({
   /** In the flow of a row with no artwork to sit on, ahead of the title. */
   inline?: boolean;
 }) {
-  const { downloads } = useMacha();
-  const marker = availabilityMarker(item, downloads.localFor(item)?.localUri !== undefined);
+  const marker = availabilityMarker(item, useHasLocalCopy(item));
   if (!marker) return null;
   const Icon = marker === 'partial' ? WarningIcon : marker === 'unavailable' ? BlockedIcon : QuestionIcon;
   return (
@@ -31,7 +31,17 @@ export function AvailabilityBadge({
 
 /** True when a title is unavailable on the cluster and not downloaded: greyed out and not selectable. */
 export function useUnavailable(item: MediaSummary): boolean {
-  return heldBack(item, useMacha().downloads);
+  return !mayPlay(item, useHasLocalCopy(item));
+}
+
+/**
+ * Whether this title has a stored, playable copy. Re-renders only when that
+ * answer changes, not on every download's progress or the provider's state.
+ */
+function useHasLocalCopy(item: MediaSummary): boolean {
+  const { downloads, downloadManager } = useCardServices();
+  const read = useCallback(() => downloads.localFor(item)?.localUri !== undefined, [downloads, item]);
+  return useSyncExternalStore(downloadManager.subscribe, read, read);
 }
 
 /** `useUnavailable` for a list drawn in one component. */

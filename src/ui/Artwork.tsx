@@ -2,7 +2,7 @@ import { Image, type ImageContentFit } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import { PixelRatio, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ImageStyle } from 'expo-image';
-import { useAuthHeaders, useMacha } from '../providers/MachaProvider';
+import { useAuthHeaders, useCardServices } from '../providers/MachaProvider';
 import type { ArtworkRef } from '../types';
 import { colors, radius, type as typography } from './theme';
 
@@ -23,7 +23,7 @@ interface Props {
  * capability URL, then each node's authenticated URL, advancing on failure.
  */
 export function Artwork({ artwork, fallbackText, contentFit = 'cover', style, borderRadius = radius.md, width }: Props) {
-  const { media } = useMacha();
+  const { media } = useCardServices();
   const headers = useAuthHeaders();
   const pixels = width === undefined ? undefined : PixelRatio.getPixelSizeForLayoutSize(width);
   const candidates = useMemo(() => (artwork ? media.artworkUrls(artwork, pixels) : []), [artwork, media, pixels]);

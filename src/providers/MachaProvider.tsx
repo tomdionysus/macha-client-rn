@@ -165,6 +165,26 @@ const LAG_LOG = process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1';
 
 const MachaContext = createContext<MachaContextValue | undefined>(undefined);
 
+/**
+ * What a card draws from, apart from the rest of the provider's state. Every
+ * card reading the whole context re-rendered on each change of endpoints,
+ * account, access or problems, which `memo` on the card could not stop.
+ */
+export interface CardServices {
+  media: MediaApi;
+  downloads: DownloadStore;
+  downloadManager: DownloadManager;
+}
+
+const CardServicesContext = createContext<CardServices | undefined>(undefined);
+const AuthHeadersContext = createContext<Record<string, string> | undefined>(undefined);
+
+export function useCardServices(): CardServices {
+  const value = useContext(CardServicesContext);
+  if (!value) throw new Error('useCardServices must be used inside <MachaProvider>.');
+  return value;
+}
+
 export function useMacha(): MachaContextValue {
   const value = useContext(MachaContext);
   if (!value) throw new Error('useMacha must be used inside <MachaProvider>.');
@@ -243,6 +263,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   // reached last time, then (re)start the anonymous session lifecycle.
   useEffect(() => {
     if (!hydrated) return;
+    const seedStarted = performance.now();
     registry.replace(bootstrapEndpoints(endpoints, 'bootstrap'));
     // Replaces the discovered set wholesale (keeping others), so a node that
     // left the cluster disappears.
@@ -251,7 +272,12 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       // Screens reload once the session is ready (below): a load before
       // then can only be answered from the downloads.
       awaitingSession.current = true;
+      const startCalled = performance.now();
       sessions.start(registry);
+      if (LAG_LOG) {
+        const now = performance.now();
+        console.log(`macha-probe mark seed ms=${(startCalled - seedStarted).toFixed(1)} session-start ms=${(now - startCalled).toFixed(1)} at=${Math.round(seedStarted)}`);
+      }
     } else {
       sessions.stop();
       // No session will come, so reload now, onto the downloads.
@@ -267,6 +293,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   useEffect(
     () =>
       sessions.subscribe(() => {
+        if (LAG_LOG) console.log(`macha-probe mark session-notify ready=${sessions.isReady} at=${Math.round(performance.now())}`);
         if (!awaitingSession.current || !sessions.isReady) return;
         awaitingSession.current = false;
         setGeneration((value) => value + 1);
@@ -477,6 +504,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
    */
   useEffect(() => {
     if (!hydrated || endpoints.length === 0) return;
+    const monitorStarted = performance.now();
     const monitor = new EndpointHealthMonitor({
       registry,
       clusterStatusApi: services.status,
@@ -505,6 +533,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     };
     apply(AppState.currentState);
     const subscription = AppState.addEventListener('change', apply);
+    if (LAG_LOG) console.log(`macha-probe mark monitor-start ms=${(performance.now() - monitorStarted).toFixed(1)} at=${Math.round(monitorStarted)}`);
 
     return () => {
       subscription.remove();
@@ -692,36 +721,51 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     [services, accountStores, hydrated, endpoints, configure, generation, account, access, problems, refreshAccount, signIn, signOut],
   );
 
-  return <MachaContext.Provider value={value}>{children}</MachaContext.Provider>;
+  const cardServices = useMemo<CardServices>(
+    () => ({ media: services.media, downloads: services.downloads, downloadManager: services.downloadManager }),
+    [services],
+  );
+  const authHeaders = useSessionAuthHeaders(sessions);
+
+  return (
+    <MachaContext.Provider value={value}>
+      <CardServicesContext.Provider value={cardServices}>
+        <AuthHeadersContext.Provider value={authHeaders}>{children}</AuthHeadersContext.Provider>
+      </CardServicesContext.Provider>
+    </MachaContext.Provider>
+  );
 }
 
-/**
- * Auth headers for image or media requests to a node's own object URLs (signed
- * capability URLs need none). Re-renders when the token is replaced.
- */
-export function useAuthHeaders(): Record<string, string> | undefined {
-  const { auth } = useMacha();
+/** The session's auth headers, read once for the whole app and replaced with the token. */
+function useSessionAuthHeaders(sessions: SessionManager): Record<string, string> | undefined {
   const [authorization, setAuthorization] = useState<string>();
 
   useEffect(() => {
     let cancelled = false;
     // Waits on an in-flight mint, so a cold-start view does not load unauthenticated.
     const refresh = () => {
-      void auth.authorization().then((value) => {
+      void sessions.authorization().then((value) => {
         if (!cancelled) setAuthorization(value);
       });
     };
     refresh();
-    const manager = auth instanceof SessionManager ? auth : undefined;
-    const unsubscribe = manager?.subscribe(refresh);
+    const unsubscribe = sessions.subscribe(refresh);
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      unsubscribe();
     };
-  }, [auth]);
+  }, [sessions]);
 
   // Core returns the whole header value. Never put the token in a query string.
   return useMemo(() => (authorization ? { Authorization: authorization } : undefined), [authorization]);
+}
+
+/**
+ * Auth headers for image or media requests to a node's own object URLs (signed
+ * capability URLs need none). Re-renders only when the token is replaced.
+ */
+export function useAuthHeaders(): Record<string, string> | undefined {
+  return useContext(AuthHeadersContext);
 }
 
 /** The account marker's view of the session; `display` is the four-state reading. */
