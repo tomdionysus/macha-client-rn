@@ -73,29 +73,31 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   builds go on the A85 and this build goes back afterwards, not 0.14.1.
   Tom on it: "Much better, well done". The S23 stays on 0.14.1-core0.24.
 
-- **Narrow contexts, uncommitted (gates TSC-OK, 436/436):** `Artwork`
-  reads `useCardServices()` (media, downloads, download manager; changes
-  only on a services rebuild); `useAuthHeaders()` reads one provider-level
-  value; badges and `useUnavailable` use `useHasLocalCopy`, a
-  `useSyncExternalStore` selector that re-renders only when that title's
-  stored-copy answer changes (before, a finished download showed on a badge
-  only on some unrelated provider change). Measured (`apks/live-narrow.apk`,
-  `a85/live/narrow1`, `narrow2`): pauses 1 and 2 unchanged (260-265,
-  188-289 ms). Expected in hindsight: both end before `home-value=set`, so
-  no cards exist yet. Kept for the badge fix and later re-renders.
-- **What pauses 1 and 2 are:** marks are logged in effects, after each
-  commit. Two gaps hold no React render: 605-714 ms (after the hydrated
-  commit, when the seeding effect calls `sessions.start`) and 714-837 ms
-  (before the provider re-renders on session ready), about 230 ms together.
-  Building `apks/live-session.apk` with marks on the seed, `sessions.start`,
-  each session notification and the health monitor's start (test builds
-  only), to say whether that is core's session start or Fabric's commit.
+- **Narrow contexts (`67ac7cf`, committed, not pushed):** cards read a
+  narrow context; a badge re-renders only when its title's stored copy
+  changes (fixes badges missing a finished download). Did not move pauses 1
+  and 2 (`a85/live/narrow1`, `narrow2`): no cards exist then.
+- **What pauses 1 and 2 are (`apks/live-session.apk`, `a85/live/sess1`,
+  `sess2`):** the seed takes 1.2 ms, `sessions.start` 17-18 ms, the health
+  monitor's start 0.7-1.5 ms, Home's renders a few ms each. Each pause ends
+  in a 115-128 ms tail with nothing marked, straight after Home's last
+  render: after the hydrated commit (pause 1) and after generation 1's
+  (pause 2). Pause 2 also holds 84 ms before the ready notification. So:
+  commit, layout or effects, not core. Building `apks/live-trace2.apk`: a
+  Hermes sampling trace of the first 20 s (`HermesSamplingProfiler` in
+  `MainApplication`, written to the app's external files dir as
+  `launch.cpuprofile`) on an unminified bundle. `android/` is generated
+  and ignored; the two edited files are restored from scratchpad
+  `android-backup/` when the build ends. Check they are before any
+  production build.
+- The A85 is lent to "Anghammarad RN Mobile" (about 30 min from 23:08Z);
+  wait for its "done" before using it.
 
 Next, in order:
-1. Measure `live-session.apk`, put back `apks/develop-01174f5.apk`; send
-   core its share if the session start is the cost; commit the narrow
-   contexts and marks. Then cut Home's re-renders (10 per launch), and a
-   fresh production build of develop for the A85.
+1. When the A85 is back: install `live-trace2.apk`, one cold start, pull
+   `launch.cpuprofile` from `/sdcard/Android/data/foundation.macha.client/files/`,
+   find what fills the two tails, fix it, measure, put back
+   `apks/develop-01174f5.apk`. Then a fresh production build of develop.
 2. Move TV and Music onto the windowed grid.
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
