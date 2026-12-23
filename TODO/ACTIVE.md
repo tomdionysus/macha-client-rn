@@ -172,13 +172,27 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   on 0.14.1-core0.24. Test builds go on the A85 only with this build put
   back afterwards, not 0.14.1.
 
+- **Launch split, measured (`apks/live-marks.apk`, scratchpad
+  `a85/live/marks1`, `marks2`):** service and account-store builds take
+  0.1-0.2 ms, so they are not the cost. Home's pause is drawing, not core:
+  `home()` resolves, Home renders 1 ms later, and a 245-255 ms stall starts
+  there. Pauses 1 (259-283 ms, first mount after hydration) and 2 (160-299
+  ms, session ready) are React rendering; Home re-renders 4-5 times in each.
+- **Uncommitted (Tom's word covers committing list work; push only on his
+  word):** Home's rails memoised (`newestCatalogueFirst` over three whole
+  lists ran on every render); `MediaRow` draws the cards on screen plus one
+  (was FlatList's default 10 per rail) and uses one stable gutter component
+  (an inline one remounted every gutter on each render); marks
+  `home-resolved`, `home-render`, `services-built`, `account-stores-built`.
+  Gates: TSC-OK, 436/436. Building `apks/live-rails.apk` to measure.
+
 Next, in order:
-1. The first two launch pauses (ours): 260 ms from the first render, and
-   184-313 ms around generation 1, the services built a second time.
-2. Home's pause as `home()` answers. Core says `home()` is paged and
-   sliced (10-18 ms tasks in Node) and suspects the rails' first render:
-   the mark is in an effect, after the render. Add a mark as `home()`
-   resolves, before `setValue`, to split core's call from the drawing.
+1. Measure `live-rails.apk` (two cold starts, `HOME_WAIT=15 TAB_WAIT=5`),
+   then put back `apks/develop-01174f5.apk` (not 0.14.1).
+2. Pauses 1 and 2: every provider change re-renders every card, because
+   `Artwork` and `AvailabilityBadge` call `useMacha()` (the whole context),
+   which `memo(MediaCard)` cannot stop. Give them narrow inputs (props or a
+   narrow context), and cut the provider's re-renders per launch.
 3. Move TV and Music onto the windowed grid.
 4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
