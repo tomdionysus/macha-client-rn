@@ -51,16 +51,14 @@ COMPLETED 2026-12-23. Test builds: scratchpad `build2.sh` (prebuild with
 with `measure-apk.sh <name>` (`S` = adb serial); the probe
 (`bench/listProbe.ts`) runs 60 s after launch in fake builds only.
 
-**The A85 holds a test build now** (`apks/flashlist-5a8511f.apk`, core dist
-`5a8511f`), not 0.14.1. It was asleep and locked when the probe should have
-run, so nothing was measured. Waiting on Tom to unlock it.
+The A85 is on 0.14.1 (4/4 reachable), stay-awake off.
 
 Next, in order:
-1. On the A85: time core `5a8511f`'s `refresh()` and `find('movie','mead')`
-   (two probe-alone runs: ms, longest task, yields) and send them to core.
-   Compare with `a9b716d`: refresh 469-478 ms, find 405-424 ms, 35-38 yields.
-   Then reinstall 0.14.1 (sha `ec0a5c62`), confirm `probe-cycle` 4/4, and
-   leave stay-awake off.
+1. Done 2026-12-23: core `5a8511f` on the A85 (probe alone, two runs):
+   refresh 402/424 ms, longest 20 ms, 34/35 yields (was 469-478, 41);
+   typed find 359/302 ms, longest 17/15 ms, 31/27 yields (was 405-424,
+   35-38). Sent to core; about 7 ms of each pause is waiting, now the larger
+   share, which core looks at next.
 2. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
    with or without Films (timestamps in the root, or the React Profiler).
 3. Sort control (server sorts), the A to Z strip (`titleFrom`, then
