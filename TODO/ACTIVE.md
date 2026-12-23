@@ -186,6 +186,17 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   99th-percentile frame 105-125 to 57-69 ms; pauses 1 and 2 unchanged.
   The A85 is back on `apks/develop-01174f5.apk` (4/4), stay-awake off.
 
+- **Narrow contexts, uncommitted (gates TSC-OK, 436/436):** `Artwork`
+  reads `useCardServices()` (media, downloads, download manager; changes
+  only on a services rebuild); `useAuthHeaders()` reads one provider-level
+  value instead of each card subscribing to the session and fetching the
+  token; badges and `useUnavailable` use `useHasLocalCopy`, a
+  `useSyncExternalStore` selector on the download manager that re-renders
+  only when that title's stored-copy answer changes (before, a finished
+  download showed only on some unrelated provider change). Building
+  `apks/live-narrow.apk` to measure pauses 1 and 2 (two cold starts,
+  `HOME_WAIT=15 TAB_WAIT=5`), then put back `apks/develop-01174f5.apk`.
+
 Next, in order:
 1. Pauses 1 and 2: every provider change re-renders every card, because
    `Artwork` and `AvailabilityBadge` call `useMacha()` (the whole context),
