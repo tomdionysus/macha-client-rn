@@ -49,31 +49,35 @@ Done: `b804aec` passes the server's leading title words (shard cache, or
 a copy saved per client id) to core's `MachaMediaApi`, `OfflineLibrary`,
 the sorts and search.
 
-In progress, uncommitted (typecheck clean, layout tests green):
-- `ui/windowedGrid.ts` (pure layout, tested), `ui/WindowedGrid.tsx` (a
+In progress, uncommitted (typecheck clean, 436 tests in 45 files green):
+- `ui/windowedLayout.ts` (pure layout, tested), `ui/WindowedGrid.tsx` (a
   FlatList of fixed-height rows, placeholders, header measured into
   `getItemLayout`, a window asked on scroll), `hooks/useWindowedList.ts`
   (one core `WindowedList` per screen, closed on leaving, redraw at most once
   a frame).
+- Films (`app/movies/index.tsx`) on `WindowedGrid`, title sort. It falls back
+  to the whole list on `isCatalogueListsUnsupported`, when unreachable or
+  refused (`MediaApi` serves downloads), and retries while the session has
+  not started.
 - Root: one `TimeSlices` (performance.now, setTimeout 0) for the shard
   cache; `useMacha().lists` is core's `MachaMediaListApi` over the catalogue,
   or over core's `FakeCatalogueLists` when the build sets
   `EXPO_PUBLIC_MACHA_FAKE_CATALOGUE` (count) and
-  `EXPO_PUBLIC_MACHA_FAKE_DELAY_MS` (`api/slowLists.ts`).
+  `EXPO_PUBLIC_MACHA_FAKE_DELAY_MS` (`api/slowLists.ts`). A fake build also
+  runs `bench/listProbe.ts` 5 s after launch and logs `macha-probe` lines:
+  shard parse, `refresh`, `find` empty and typed, each with the longest JS
+  task, then the longest task of every 2 s.
 - `Artwork` takes the drawn width; core picks the image size.
 
 Next, in order:
-1. Films screen on `WindowedGrid` (title sort). Fall back to the whole list
-   on `isCatalogueListsUnsupported` (core exports it), when unreachable, or
-   when refused, since `MediaApi` serves downloads; retry when the session
-   has not started.
-2. Test APK on the A85 (Tom approved 2026-12-23: a test build, then
-   reinstall 0.14.1 and confirm `probe-cycle reachable`). Prebuild, check
-   `networkSecurityConfig`, fake at 50,000 with a delay. Measure: first
-   frame, the longest task and dropped frames while dragging, a tab switch
-   mid-load. Core also asks for: `refresh()`, `find()` empty and typed,
-   `JSON.parse` of one fake shard stringified (about 250,000 characters),
-   and which call a slice over 4 ms was in.
+1. Test APK on the A85 (Tom approved 2026-12-23: a test build, then
+   reinstall 0.14.1 and confirm `probe-cycle reachable`). Built 2026-12-23
+   at 50,000 titles with a 300 ms delay, `networkSecurityConfig` present, at
+   `android/app/build/outputs/apk/release/app-release.apk`. Waiting for the
+   A85's wireless debugging (Tom turned it on; not yet seen over mDNS).
+   Measure: first frame, the longest task and dropped frames while
+   dragging, a tab switch mid-load; read `macha-probe` from logcat for core.
+2. Ask Tom to commit the windowed grid on develop.
 3. FlashList v2 against this FlatList, on the same build (Tom: "Test
    FlashList. If it's the usual vendor shite we write our own.").
 4. Sort control (server sorts), the A to Z strip (`titleFrom`, then
