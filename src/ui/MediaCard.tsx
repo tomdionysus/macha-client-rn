@@ -9,20 +9,15 @@ import { albumLabel, episodeCode, episodeLabel, trackNumberLabel } from './label
 import { hrefFor } from './navigation';
 import { colors, radius, space, type as typography } from './theme';
 
-/** Poster (2:3) for films and series, still (16:9) for episodes, square (1:1) for music. */
-export type CardShape = 'poster' | 'still' | 'square';
+import { ASPECT, type CardShape } from './gridLayout';
+
+export { ASPECT, type CardShape };
 
 export function shapeFor(kind: MediaSummary['kind']): CardShape {
   if (kind === 'episode') return 'still';
   if (kind === 'album' || kind === 'artist' || kind === 'track') return 'square';
   return 'poster';
 }
-
-export const ASPECT: Record<CardShape, number> = {
-  poster: 2 / 3,
-  still: 16 / 9,
-  square: 1,
-};
 
 interface Props {
   item: MediaSummary;
@@ -45,10 +40,7 @@ export const MediaCard = memo(function MediaCard({ item, width, onPress, shape, 
   const trackNumber = item.kind === 'track' ? trackNumberLabel(item) : undefined;
   const albumArtist = item.kind === 'album' ? item.musicContext?.artist : undefined;
   const height = width / ASPECT[cardShape];
-  const artwork =
-    cardShape === 'still'
-      ? (item.artwork?.thumbnail ?? item.artwork?.backdrop ?? item.artwork?.poster)
-      : (item.artwork?.poster ?? item.artwork?.thumbnail ?? item.artwork?.backdrop);
+  const artwork = cardArtwork(item, cardShape);
 
   const fraction = progress && progress.durationMs > 0 ? Math.min(1, progress.positionMs / progress.durationMs) : 0;
 
@@ -61,7 +53,7 @@ export const MediaCard = memo(function MediaCard({ item, width, onPress, shape, 
       onPress={() => onPress(item)}
       style={({ pressed }) => [{ width }, style, pressed && styles.pressed, blocked && { opacity: UNAVAILABLE_OPACITY }]}>
       <View style={[styles.artworkFrame, { width, height }]}>
-        <Artwork artwork={artwork} fallbackText={item.title} style={StyleSheet.absoluteFill} />
+        <Artwork artwork={artwork} fallbackText={item.title} style={StyleSheet.absoluteFill} width={width} />
         <AvailabilityBadge item={item} />
         {progress ? (
           <>
@@ -173,7 +165,15 @@ function navigateTo(router: ReturnType<typeof useRouter>, href: string | undefin
   if (href) router.navigate(href as never);
 }
 
-function cardSubtitle(item: MediaSummary): string | undefined {
+/** The artwork a card of `shape` shows: a still prefers the thumbnail, others the poster. */
+export function cardArtwork(item: MediaSummary, shape: CardShape) {
+  return shape === 'still'
+    ? (item.artwork?.thumbnail ?? item.artwork?.backdrop ?? item.artwork?.poster)
+    : (item.artwork?.poster ?? item.artwork?.thumbnail ?? item.artwork?.backdrop);
+}
+
+/** The one line under a card's title. */
+export function cardSubtitle(item: MediaSummary): string | undefined {
   if (item.kind === 'episode') {
     const context = item.playbackContext?.series.title;
     return [episodeCode(item), context].filter(Boolean).join(' · ') || undefined;

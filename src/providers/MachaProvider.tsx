@@ -11,10 +11,13 @@ import {
   EndpointBandwidth,
   EndpointHealthMonitor,
   EndpointRegistry,
+  MachaMediaListApi,
   PlaybackQueueStore,
+  TimeSlices,
   bootstrapEndpoints,
   configureMachaHost,
   subscribeConnectionState,
+  type CatalogueListApi,
   type SessionIdentityChange,
   type TitleArticles,
 } from '@machafoundation/core';
@@ -38,6 +41,8 @@ import { DownloadStore } from '../state/downloads';
 import { Connectivity } from '../state/connectivity';
 import { OfflineLibrary } from '../api/offlineLibrary';
 import { TitleArticlesSource } from '../api/titleArticles';
+import { slowLists } from '../api/slowLists';
+import { LagMonitor, probeLists, type ProbeHost } from '../bench/listProbe';
 import { DownloadManager } from '../downloads/DownloadManager';
 import { MusicLibraryStore } from '../state/musicLibrary';
 import { PlaylistStore } from '@machafoundation/core';
@@ -65,6 +70,20 @@ clientStore.removeItem('macha-session');
 // the ledger's once-only orphan snapshot must outlive them.
 const sessionLedger = new SessionLedger(clientStore);
 
+/**
+ * A test build's stand-in for the cluster's lists: core's fake catalogue of
+ * EXPO_PUBLIC_MACHA_FAKE_CATALOGUE films, each page answered
+ * EXPO_PUBLIC_MACHA_FAKE_DELAY_MS late. Unset in a release, so the fake is
+ * never loaded.
+ */
+function fakeLists(): CatalogueListApi | undefined {
+  const count = Number(process.env.EXPO_PUBLIC_MACHA_FAKE_CATALOGUE ?? 0);
+  if (!count) return undefined;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { FakeCatalogueLists } = require('@machafoundation/core/testing') as typeof import('@machafoundation/core/testing');
+  return slowLists(new FakeCatalogueLists(count), Number(process.env.EXPO_PUBLIC_MACHA_FAKE_DELAY_MS ?? 0));
+}
+
 /** Core's stores that belong to the signed-in account, not the device. */
 interface AccountStores {
   continueWatching: ContinueWatchingStore;
@@ -86,6 +105,8 @@ export interface MachaServices extends AccountStores {
   clientId: string;
   /** The server's leading title words, for ordering and search; asked at each use. */
   articles: () => TitleArticles;
+  /** Sorted pages of the library, for lists too long to load whole. */
+  lists: MachaMediaListApi;
 }
 
 /** Who the current token belongs to, and whether the cluster actually said. */
@@ -161,6 +182,13 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   const sessions = useMemo(() => new SessionManager(), []);
   // App-wide, outliving service rebuilds.
   const connectivity = useMemo(() => new Connectivity(), []);
+  // One budget for all long work, so the thread that draws is never held.
+  // A timer, not a resolved promise: the host must get a new task.
+  const fake = useMemo(fakeLists, []);
+  const slices = useMemo(
+    () => new TimeSlices(() => performance.now(), () => new Promise<void>((resolve) => setTimeout(resolve, 0))),
+    [],
+  );
   /** Sessions a previous process left open, waiting for a seeded registry. */
   const orphansRef = useRef<string[]>([]);
 
@@ -200,7 +228,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     const catalogue = new ClusterCatalogueApi(router, auth);
     const playbackApi = new ClusterPlaybackApi(router, auth, sessionLedger);
     const downloads = new DownloadStore(clientId || 'anonymous');
-    const shards = new CatalogueShardCache(catalogue);
+    const shards = new CatalogueShardCache(catalogue, slices);
     const articles = new TitleArticlesSource(shards, clientStore, `macha.title-articles.${clientId || 'anonymous'}`);
     const mediaApi = new MediaApi(catalogue, articles.current, new OfflineLibrary(downloads, articles.current), connectivity, () =>
       mayRequestMedia(accessRef.current),
@@ -218,11 +246,39 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       connectivity,
       clientId,
       articles: articles.current,
+      lists: new MachaMediaListApi(fake ?? catalogue),
     };
     return { services: built, titleArticles: articles };
     // `generation` is deliberate: reconfiguring must hand screens fresh services.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registry, router, sessions, connectivity, clientId, generation]);
+  }, [registry, router, sessions, connectivity, slices, fake, clientId, generation]);
+
+  // A test build on the fake catalogue times the list work on the device and
+  // writes it to the log: once, after the first screen has settled, then the
+  // longest JavaScript task of every two seconds.
+  useEffect(() => {
+    if (!fake) return;
+    const host: ProbeHost = {
+      now: () => performance.now(),
+      tick: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+      log: (line) => console.log(line),
+    };
+    // Two, so the reports do not reset what a probe step is measuring.
+    const lag = new LagMonitor(host);
+    const probeLag = new LagMonitor(host);
+    lag.start();
+    probeLag.start();
+    const probe = setTimeout(() => {
+      probeLists(fake, new CatalogueShardCache(fake, slices), probeLag, host).catch((error: unknown) => host.log(`macha-probe failed ${String(error)}`));
+    }, 5000);
+    const report = setInterval(() => host.log(`macha-probe lag longest-task-ms=${lag.take()}`), 2000);
+    return () => {
+      clearTimeout(probe);
+      clearInterval(report);
+      lag.stop();
+      probeLag.stop();
+    };
+  }, [fake, slices]);
 
   // Learn the server's title words once a session can ask; until then the
   // saved list serves.

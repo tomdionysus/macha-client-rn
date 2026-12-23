@@ -1,3 +1,13 @@
+/** Poster (2:3) for films and series, still (16:9) for episodes, square (1:1) for music. */
+export type CardShape = 'poster' | 'still' | 'square';
+
+/** Width over height, by card shape. */
+export const ASPECT: Record<CardShape, number> = {
+  poster: 2 / 3,
+  still: 16 / 9,
+  square: 1,
+};
+
 /** Column count and card width for a grid across `viewport`, keeping cards near `target` wide. */
 export function gridColumns(viewport: number, gutter: number, gap: number, target: number): { columns: number; cardWidth: number } {
   const available = viewport - gutter * 2;

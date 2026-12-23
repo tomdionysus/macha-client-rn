@@ -83,9 +83,10 @@ export class MediaApi {
    * Where to load an artwork object from, best first. Each entry says whether
    * it needs the Authorization header (signed URLs do not, per-node URLs do);
    * callers that cannot set headers filter on that, not on position.
+   * `width`, in device pixels, asks for the smallest size that covers it.
    */
-  artworkUrls(ref: ArtworkRef): ArtworkSource[] {
-    return this.live.artworkUrls(ref);
+  artworkUrls(ref: ArtworkRef, width?: number): ArtworkSource[] {
+    return this.live.artworkUrls(ref, width);
   }
 
   /**
