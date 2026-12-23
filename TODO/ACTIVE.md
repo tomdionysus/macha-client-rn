@@ -132,19 +132,44 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   a node with the session's fetch, no core mapping, at no limit, 100, 200
   and 500, following `next_cursor`: pages, chars, wall time, longest parse,
   longest task. Core sets its page size from it.
-- **Built, not yet measured:** `apks/live-paged.apk` (trust anchor checked)
-  carries all three. Run `measure-live.sh` with two cold starts left on Home
-  (launch marks, then the probes at 40 s), then the tabs; restore 0.14.1.
-  Gates: TSC-OK, 436/436.
+- **Measured on the A85 (`apks/live-paged.apk`, live macnessa, scratchpad
+  `a85/live/paged1`, `paged2`), ms, run 1 / run 2:**
+  - Raw from the node (no core mapping; task = longest from first request
+    to end):
+
+    | list | limit | pages | wall | parse | task |
+    |---|---|---|---|---|---|
+    | movies | none | 1 | 309/571 | 29/20 | 58/58 |
+    | movies | 100 | 7 | 561/967 | 17/13 | 26/22 |
+    | movies | 200 | 4 | 467/710 | 19/16 | 36/34 |
+    | movies | 500 | 2 | 331/514 | 15/17 | 50/52 |
+    | tracks | none | 1 | 815/1045 | 87/90 | 163/174 |
+    | tracks | 100 | 35 | 3603/5250 | 9/9 | 38/27 |
+    | tracks | 200 | 18 | 2314/3054 | 10/10 | 29/29 |
+    | tracks | 500 | 7 | 1389/1604 | 21/17 | 39/40 |
+
+    The task does not fall below 22-38 ms at any page size though the
+    parse falls to 9 ms; each page adds 100-150 ms of round trip, in
+    series. The raw answer is 1.76x the summaries' JSON.
+  - Core's paged whole lists (load wall, longest task): movies 545/927,
+    39/35; shows 108/207, 14/22; albums 676/775, 28/34; artists 596/383,
+    22/16; tracks 2605/3538, 36/41 (3x the whole answer's wall time).
+  - Launch: generations 0 and 1 only (the third build is gone). Pauses:
+    260-265 from the first render (hydration), 184-313 around generation
+    1, 246-251 ending as `home()` answers (unchanged by the pages; asked
+    core), then 80-118 while the rails draw.
+  - Tab taps: stalls 54-81. 99th-percentile frames: Films 85-89, TV
+    93-125, Music 77-93, Home 105-125.
+  - Sent to core. The A85 is back on 0.14.1 (4/4), stay-awake off.
 - Uncommitted, awaiting Tom's word: the probe and marks (`MachaProvider.tsx`,
   `listProbe.ts`, `app/index.tsx`), the slices wiring, `useOrderedMedia`,
   and the launch fix. Scripts: scratchpad `measure-live.sh <run>`.
 - The A85 is on 0.14.1 again (4/4 reachable), stay-awake off.
 
 Next, in order:
-1. Measure `live-paged.apk` on the A85; send core the raw table and the
-   five lists; report the launch.
-2. Home's three whole lists, if the third pause remains.
+1. The first two launch pauses (ours): 260 ms from the first render, and
+   184-313 ms around generation 1, the services built a second time.
+2. Home's pause as `home()` answers (core is looking).
 3. Move TV and Music onto the windowed grid.
 4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
