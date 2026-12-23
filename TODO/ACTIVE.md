@@ -45,6 +45,7 @@ The design:
    once. Measure before showing Tom.
 
 Built: Films on the windowed grid (`14cecaf`), on FlashList (`b25616f`),
+slices pausing by idle callback (`4c02b75`),
 with the whole-list fallback for nodes that do not page. A85 results are in
 COMPLETED 2026-12-23. Test builds: scratchpad `build2.sh` (prebuild with
 `EXPO_PUBLIC_MACHA_FAKE_CATALOGUE=50000`, `..._FAKE_DELAY_MS=300`), measured
@@ -54,28 +55,19 @@ with `measure-apk.sh <name>` (`S` = adb serial); the probe
 The A85 is on 0.14.1 (4/4 reachable), stay-awake off.
 
 Next, in order:
-1. Done 2026-12-23: core `5a8511f` on the A85 (probe alone, two runs):
-   refresh 402/424 ms, longest 20 ms, 34/35 yields (was 469-478, 41);
-   typed find 359/302 ms, longest 17/15 ms, 31/27 yields (was 405-424,
-   35-38). Sent to core; about 7 ms of each pause is waiting, now the larger
-   share, which core looks at next.
-1a. Done 2026-12-23, core's suggestion: slices pause by `requestIdleCallback`
-   instead of `setTimeout(0)`, which on RN waits for the next frame (11.1 ms
-   at the A85's 90 Hz). A85, two runs, timeout then idle: 100 empty pauses
-   1101-1107 ms then 3 ms; refresh 486-532 then 161-163 ms; typed find
-   299-335 then 100-106 ms. Swiping Films while the find loops for 15 s:
-   99th percentile 17-18 ms in every window (18 with no filter), janky
-   0-0.3%; 45-47 finds by timer, 130-134 by idle; timers not starved
-   (longest gap 28-30 ms). Slices run 9-29 ms against the 4 ms budget with
-   either pause (core's to look at). The root now pauses by idle callback;
-   uncommitted, waiting on Tom's word.
-2. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
+1. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
    with or without Films (timestamps in the root, or the React Profiler).
-3. Sort control (server sorts), the A to Z strip (`titleFrom`, then
+2. Sort control (server sorts), the A to Z strip (`titleFrom`, then
    `window(page.offset, ...)`), the filter over shards with
    `find(kind, text, sort, signal)` for typed text only, then shows, music,
    search, and the shard store as files per cluster.
-4. The dependency update (below).
+3. The dependency update (below).
+
+Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
+budget with either pause, while core measures at most 1.7 ms between clock
+reads in Node. Core infers Hermes GC or the core being taken while swiping;
+`HermesInternal.getInstrumentedStats()` before and after each step would
+say (unchecked which fields a release build fills). No frame got worse.
 
 **Queued (coordinator, Tom's order of 2026-12-23):** "At a low priority,
 update common packages and dependencies to their latest versions." After the
@@ -92,11 +84,10 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`. `dist`
-  is built from `5a8511f` (code change `8e3ea79`: the clock is read once
-  every 16 titles in `find` and the fold). Core asks before rebuilding
+  is built from `99b4248` (code as `5a8511f`: the clock is read once every
+  16 titles in `find` and the fold). Nothing queued for `dist`. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
-  a blank filter (use the windowed list); keep the 4 ms budget and the
-  setTimeout-0 yield until the next timings. It cannot split one shard's
+  a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
 - **Server** ("Macha"): sorted, paged `catalogue/items`, now asked for
   `offset` too; `ancestors`; shards; artwork in six widths (160, 320, 480,
@@ -146,6 +137,10 @@ A85 playback is mine now that it is on adb.
 
 ### Decisions
 
+- 2026-12-23, Tom (core recommending): list slices pause by
+  `requestIdleCallback`, not `setTimeout(0)`. Reason: the timer waits a
+  frame on RN; idle pauses made the typed find 3x faster on the A85 with no
+  frame worse while scrolling.
 - 2026-12-23, Tom: the windowed grids use FlashList v2, at its defaults.
   On the A85 at 50,000 titles it met the 100 ms frame gate in both runs
   (99th percentile 20 ms); FlatList missed it once (125 ms).

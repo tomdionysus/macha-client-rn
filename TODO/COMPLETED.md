@@ -44,6 +44,20 @@ longest 15-17 ms, 35-38 yields; blank `find` about 9 s, about 800 yields (no
 screen calls it). Most of a typed `find` is waiting at the yields, not work.
 Unexplained: two JS tasks of about 260 ms in the first 6 s of every launch.
 
+**Core `5a8511f` (clock read once every 16 titles), probe alone:** refresh
+402/424 ms, 34/35 yields; typed find 359/302 ms, 31/27 yields. About 11 ms a
+pause, of which about 7 ms was waiting.
+
+**Idle callback against zero timer (`4c02b75`, Tom's word):** on RN a
+`setTimeout(0)` waits for the next frame (11.1 ms at 90 Hz). Two runs, timer
+then idle: 100 empty pauses 1101-1107 ms, then 3 ms; refresh 486-532, then
+161-163 ms; typed find 299-335, then 100-106 ms. With the typed find looping
+for 15 s while Films was swiped: 99th percentile 17-18 ms in every window (18
+with no filter), janky 0-0.3%, 45-47 finds by timer and 130-134 by idle,
+longest timer gap 28-30 ms (timers not starved). Slices ran 9-29 ms with
+either pause; core measures at most 1.7 ms between clock reads and infers GC.
+Typecheck clean, 45 files and 436 tests.
+
 Device notes: the A85's wireless-debugging port was once not advertised over
 mDNS (a port scan of 30000-50000 found it); `svc power stayon usb` keeps it
 awake for a run and must be turned off after.
