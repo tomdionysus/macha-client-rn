@@ -45,26 +45,40 @@ The design:
    over 100 ms while scrolling or loading, a tab switch mid-load acts at
    once. Measure before showing Tom.
 
-Next, in order:
-1. Done, uncommitted: the article list. `TitleArticlesSource`
-   (`api/titleArticles.ts`) answers the shard cache's list, or the copy saved
-   per client id, and learns it once a session is ready. The root passes it
-   to `MediaApi` (then core's `MachaMediaApi`), `OfflineLibrary` and, as
-   `useMacha().articles`, to the sorts and search. A list learned on the
-   first run takes effect when a screen next loads, so nothing re-sorts
-   under the user.
-2. Try FlashList v2 against FlatList on the 50,000 fake (Tom: "Test
-   FlashList. If it's the usual vendor shite we write our own.").
-3. Build the windowed grid on core's fakes, falling back to whole lists on
-   `isCatalogueListsUnsupported`.
+Done: `b804aec` passes the server's leading title words (shard cache, or
+a copy saved per client id) to core's `MachaMediaApi`, `OfflineLibrary`,
+the sorts and search.
 
-**The A85 stays on `0.14.1-core0.24` (Tom, 2026-12-22).** An APK of
-`9eab789` built without prebuild broke it: `android/` predated the
-trust-anchor plugin, Android 12 rejected the nodes' ISRG chain, and every
-request failed as "No Macha endpoint answered". See *Devices*. A prebuilt
-arm64 APK exists, untested, at
-`android/app/build/outputs/apk/release/app-release.apk`. The numbers measured
-on the broken build are void. The baseline below stands.
+In progress, uncommitted (typecheck clean, layout tests green):
+- `ui/windowedGrid.ts` (pure layout, tested), `ui/WindowedGrid.tsx` (a
+  FlatList of fixed-height rows, placeholders, header measured into
+  `getItemLayout`, a window asked on scroll), `hooks/useWindowedList.ts`
+  (one core `WindowedList` per screen, closed on leaving, redraw at most once
+  a frame).
+- Root: one `TimeSlices` (performance.now, setTimeout 0) for the shard
+  cache; `useMacha().lists` is core's `MachaMediaListApi` over the catalogue,
+  or over core's `FakeCatalogueLists` when the build sets
+  `EXPO_PUBLIC_MACHA_FAKE_CATALOGUE` (count) and
+  `EXPO_PUBLIC_MACHA_FAKE_DELAY_MS` (`api/slowLists.ts`).
+- `Artwork` takes the drawn width; core picks the image size.
+
+Next, in order:
+1. Films screen on `WindowedGrid` (title sort). Fall back to the whole list
+   on `isCatalogueListsUnsupported` (core exports it), when unreachable, or
+   when refused, since `MediaApi` serves downloads; retry when the session
+   has not started.
+2. Test APK on the A85 (Tom approved 2026-12-23: a test build, then
+   reinstall 0.14.1 and confirm `probe-cycle reachable`). Prebuild, check
+   `networkSecurityConfig`, fake at 50,000 with a delay. Measure: first
+   frame, the longest task and dropped frames while dragging, a tab switch
+   mid-load. Core also asks for: `refresh()`, `find()` empty and typed,
+   `JSON.parse` of one fake shard stringified (about 250,000 characters),
+   and which call a slice over 4 ms was in.
+3. FlashList v2 against this FlatList, on the same build (Tom: "Test
+   FlashList. If it's the usual vendor shite we write our own.").
+4. Sort control (server sorts), the A to Z strip (`titleFrom`, then
+   `window(page.offset, ...)`, core `fc90145`), the filter over shards with
+   `find(kind, text, sort, signal)` (now async), then shows, music, search.
 
 **A85 baseline, old build `0.14.1-core0.24`, Films (667), 2026-12-22:**
 blank at 3 s with no spinner; cards between 3 and 6 s; 8 swipes reached only
@@ -89,7 +103,10 @@ times, then reads `gfxinfo`.
     logged on `route-endpoint-failed`; `artworkUrls(ref, width?)`; session
     errors no longer charged as unreachable.
   - `7262eca` pushed with those; `dist` is built from it.
-  - Core owes: a windowed list, sliced work, a 50,000-title fake (started).
+  - `79d9c95` `WindowedList`, `TimeSlices`, `FakeCatalogueLists`
+    (`@machafoundation/core/testing`); `fc90145` pages carry `offset`, so
+    `titleFrom` finds a jump. `dist` built from `fc90145`. Shard cache is
+    now `(source, slices, store?)`; `find` and `refresh` take a signal.
     It cannot split `JSON.parse` of one shard: **measure a 270 KB shard's
     parse on the A85**. If it is over budget, the fix is smaller server
     answers or the windowed list alone, not core.
@@ -143,6 +160,13 @@ A85 playback is mine now that it is on adb.
 
 ### Decisions
 
+- **2026-12-23, Tom: the list tests run on the A85, as a separate test
+  build,** then 0.14.1 goes back on and is checked to reach the nodes.
+  Reason: the A85 is the slow phone; the S23 would hide jank.
+- **2026-12-23: grid cells have a fixed height** (artwork, one title line,
+  one detail line, scaled by font scale up to 2) and rows are keyed by
+  position. Reason: nothing may move as rows arrive, and core's pages can
+  briefly hold one item twice.
 - **2026-12-22, Tom: large lists are redesigned** (see *Resume here*).
   Async, no lock-up, no jumping, smooth scrolling, leave at any time, and no
   long JavaScript task while loading. Reason: tens of thousands of titles,
