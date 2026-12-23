@@ -178,21 +178,20 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   `home()` resolves, Home renders 1 ms later, and a 245-255 ms stall starts
   there. Pauses 1 (259-283 ms, first mount after hydration) and 2 (160-299
   ms, session ready) are React rendering; Home re-renders 4-5 times in each.
-- **Uncommitted (Tom's word covers committing list work; push only on his
-  word):** Home's rails memoised (`newestCatalogueFirst` over three whole
-  lists ran on every render); `MediaRow` draws the cards on screen plus one
-  (was FlatList's default 10 per rail) and uses one stable gutter component
-  (an inline one remounted every gutter on each render); marks
-  `home-resolved`, `home-render`, `services-built`, `account-stores-built`.
-  Gates: TSC-OK, 436/436. Building `apks/live-rails.apk` to measure.
+- **Rails fix (`f08c13b`, committed, not pushed):** rails memoised;
+  `MediaRow` draws the cards on screen plus one (was FlatList's default 10
+  per rail); one stable gutter component (an inline one remounted every
+  gutter on each render); launch marks. Measured (`apks/live-rails.apk`,
+  `a85/live/rails1`, `rails2`): Home's pause 245-255 to 123-129 ms, Home's
+  99th-percentile frame 105-125 to 57-69 ms; pauses 1 and 2 unchanged.
+  The A85 is back on `apks/develop-01174f5.apk` (4/4), stay-awake off.
 
 Next, in order:
-1. Measure `live-rails.apk` (two cold starts, `HOME_WAIT=15 TAB_WAIT=5`),
-   then put back `apks/develop-01174f5.apk` (not 0.14.1).
-2. Pauses 1 and 2: every provider change re-renders every card, because
+1. Pauses 1 and 2: every provider change re-renders every card, because
    `Artwork` and `AvailabilityBadge` call `useMacha()` (the whole context),
    which `memo(MediaCard)` cannot stop. Give them narrow inputs (props or a
-   narrow context), and cut the provider's re-renders per launch.
+   narrow context), and cut the provider's re-renders per launch. Then a
+   fresh production build of develop for the A85 (Tom liked 01174f5).
 3. Move TV and Music onto the windowed grid.
 4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
