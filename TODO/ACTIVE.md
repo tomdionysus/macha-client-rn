@@ -49,25 +49,18 @@ Done: `b804aec` passes the server's leading title words (shard cache, or
 a copy saved per client id) to core's `MachaMediaApi`, `OfflineLibrary`,
 the sorts and search.
 
-In progress, uncommitted (typecheck clean, 436 tests in 45 files green):
-- `ui/windowedLayout.ts` (pure layout, tested), `ui/WindowedGrid.tsx` (a
-  FlatList of fixed-height rows, placeholders, header measured into
-  `getItemLayout`, a window asked on scroll), `hooks/useWindowedList.ts`
-  (one core `WindowedList` per screen, closed on leaving, redraw at most once
-  a frame).
-- Films (`app/movies/index.tsx`) on `WindowedGrid`, title sort. It falls back
-  to the whole list on `isCatalogueListsUnsupported`, when unreachable or
-  refused (`MediaApi` serves downloads), and retries while the session has
-  not started.
-- Root: one `TimeSlices` (performance.now, setTimeout 0) for the shard
-  cache; `useMacha().lists` is core's `MachaMediaListApi` over the catalogue,
-  or over core's `FakeCatalogueLists` when the build sets
-  `EXPO_PUBLIC_MACHA_FAKE_CATALOGUE` (count) and
-  `EXPO_PUBLIC_MACHA_FAKE_DELAY_MS` (`api/slowLists.ts`). A fake build also
-  runs `bench/listProbe.ts` 5 s after launch and logs `macha-probe` lines:
-  shard parse, `refresh`, `find` empty and typed, each with the longest JS
-  task, then the longest task of every 2 s.
-- `Artwork` takes the drawn width; core picks the image size.
+Done: `14cecaf` the windowed Films grid (`ui/windowedLayout.ts`,
+`ui/WindowedGrid.tsx`, `hooks/useWindowedList.ts`, Films on it with the
+whole-list fallback, the root's fake-catalogue switch and `bench/listProbe.ts`).
+
+In progress, uncommitted (typecheck clean, 436 tests green):
+- `@shopify/flash-list` 2.0.2 behind `EXPO_PUBLIC_MACHA_GRID_LIST=flashlist`
+  in `WindowedGrid` (vendor defaults), for the comparison only.
+- The probe as core asked: all 64 shards read into a Map first, then a fresh
+  cache over them; 10,000 collator compares; 50,000 clock reads; yields
+  counted per step; two ticks before each step; starts at 60 s, after a
+  screen measurement. Build: scratchpad `build2.sh` (both APKs into
+  `apks/`), measure: `measure-apk.sh <name>` (`S` = adb serial).
 
 Next, in order:
 1. Done 2026-12-23, test APK on the A85 (fake 50,000, delay 300 ms), then
@@ -83,9 +76,16 @@ Next, in order:
    building the fake in the root's useMemo (unconfirmed). Sent to core.
    The phone's wireless-debugging port was not advertised over mDNS; a port
    scan of 30000-50000 found it.
-2. Ask Tom to commit the windowed grid on develop.
-3. FlashList v2 against this FlatList, on the same build (Tom: "Test
-   FlashList. If it's the usual vendor shite we write our own.").
+2. Done: committed `14cecaf` (Tom's word).
+3. FlashList v2 against FlatList (Tom: "Test FlashList anyway"). First runs
+   were spoiled by the probe overlapping the Films tap; clean rerun running
+   2026-12-23. Then reinstall 0.14.1, `svc power stayon false`, confirm
+   `probe-cycle`. Send core: refresh, both finds with yields, shard parse,
+   clock-50000. Then ask Tom: keep FlatList or adopt FlashList; drop the
+   dependency if FlatList stays.
+   Interim (dist a9b716d): collator 5.2 us a compare; `find` empty 8.7 s,
+   760 yields; typed 407 ms, 37 yields; start-up task 262-281 ms remains
+   (not the fake; mine to trace).
 4. Sort control (server sorts), the A to Z strip (`titleFrom`, then
    `window(page.offset, ...)`, core `fc90145`), the filter over shards with
    `find(kind, text, sort, signal)` (now async), then shows, music, search.
@@ -96,6 +96,12 @@ the "A" titles; 44% janky frames; 90th, 95th and 99th percentile frames of
 650, 800 and 1050 ms. The scratchpad's `measure.sh` cold-starts the app,
 opens Films (taps gated on focus), screenshots at 1, 3 and 6 s, swipes 8
 times, then reads `gfxinfo`.
+
+**Queued (coordinator, Tom's order of 2026-12-23):** "At a low priority,
+update common packages and dependencies to their latest versions." After the
+list work: a feature branch, `npm audit` before and after,
+`npx expo install --check` for what SDK 57 pins, the rest to latest; core
+stays on its pins. Report the CVEs fixed to the coordinator.
 
 **Waiting on others:**
 
