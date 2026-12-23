@@ -1,7 +1,7 @@
-import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, orderMedia } from '@machafoundation/core';
+import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, orderMediaInSlices } from '@machafoundation/core';
 import { useRouter } from 'expo-router';
 import { albumLabel, playlistName } from '../../ui/labels';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { newestCatalogueFirst } from '../../api/media';
 import { useAsync } from '../../hooks/useAsync';
@@ -37,7 +37,7 @@ const FILTERS: Array<{ value: TrackFilter; label: string }> = [
 ];
 
 export default function MusicScreen() {
-  const { media, generation, playlists, articles } = useMacha();
+  const { media, generation, playlists, articles, slices } = useMacha();
   const musicLibrary = useMusicLibrary();
   const openMedia = useOpenMedia();
   const router = useRouter();
@@ -49,21 +49,22 @@ export default function MusicScreen() {
   const [adding, setAdding] = useState<MediaSummary[] | undefined>(undefined);
 
   const library = useAsync(
-    (signal) =>
+    async (signal) =>
       view === 'artists'
         ? media.artists(signal)
         : view === 'tracks'
-          ? media.tracks(signal)
+          ? // The server lists in key order, so title order is ours to impose,
+            // in slices, so a long list never holds the thread.
+            orderMediaInSlices(await media.tracks(signal), DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, articles(), slices, signal)
           : view === 'albums'
             ? media.albums(signal)
-            : Promise.resolve([] as MediaSummary[]),
-    [media, generation, view],
+            : [],
+    [media, generation, view, slices, articles],
   );
 
-  const tracks = ((): MediaSummary[] => {
+  const tracks = useMemo((): MediaSummary[] => {
     if (view !== 'tracks') return [];
-    // The server lists in key order, so title order is ours to impose.
-    const all = orderMedia(library.value ?? [], DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, articles());
+    const all = library.value ?? [];
     switch (filter) {
       case 'favourites': {
         const favourites = new Set(musicLibrary.favourites());
@@ -78,7 +79,7 @@ export default function MusicScreen() {
       default:
         return all;
     }
-  })();
+  }, [view, library.value, filter, musicLibrary]);
 
   const closeAdding = useCallback(() => setAdding(undefined), []);
 

@@ -42,7 +42,14 @@ import { Connectivity } from '../state/connectivity';
 import { OfflineLibrary } from '../api/offlineLibrary';
 import { TitleArticlesSource } from '../api/titleArticles';
 import { slowLists } from '../api/slowLists';
-import { filterLoop, LagMonitor, probeLists, type PauseKind, type ProbeHost, type ShardSource } from '../bench/listProbe';
+import {
+  filterLoop,
+  LagMonitor,
+  probeLists,
+  type PauseKind,
+  type ProbeHost,
+  type ShardSource,
+} from '../bench/listProbe';
 import { DownloadManager } from '../downloads/DownloadManager';
 import { MusicLibraryStore } from '../state/musicLibrary';
 import { PlaylistStore } from '@machafoundation/core';
@@ -107,6 +114,8 @@ export interface MachaServices extends AccountStores {
   articles: () => TitleArticles;
   /** Sorted pages of the library, for lists too long to load whole. */
   lists: MachaMediaListApi;
+  /** The one budget for long list work, such as sorting a whole list. */
+  slices: TimeSlices;
 }
 
 /** Who the current token belongs to, and whether the cluster actually said. */
@@ -196,6 +205,8 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       ),
     [],
   );
+  /** Set when a session is started; the first readiness after it reloads every screen. */
+  const awaitingSession = useRef(false);
   /** Sessions a previous process left open, waiting for a seeded registry. */
   const orphansRef = useRef<string[]>([]);
 
@@ -224,11 +235,32 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     // Replaces the discovered set wholesale (keeping others), so a node that
     // left the cluster disappears.
     registry.applyAdvertisement(getDiscoveredEndpoints().map((baseUrl) => ({ apiBaseUrls: [baseUrl] })));
-    if (endpoints.length > 0) sessions.start(registry);
-    else sessions.stop();
-    setGeneration((value) => value + 1);
+    if (endpoints.length > 0) {
+      // Screens reload once the session is ready (below): a load before
+      // then can only be answered from the downloads.
+      awaitingSession.current = true;
+      sessions.start(registry);
+    } else {
+      sessions.stop();
+      // No session will come, so reload now, onto the downloads.
+      setGeneration((value) => value + 1);
+    }
     return () => sessions.stop();
   }, [hydrated, endpoints, registry, router, sessions]);
+
+  // Every screen reloads when a started session first becomes ready (core
+  // clears readiness in `start()`, without telling subscribers). This is the
+  // one reload that reaches the catalogue on launch; before it there were
+  // three, two of them answered from the downloads.
+  useEffect(
+    () =>
+      sessions.subscribe(() => {
+        if (!awaitingSession.current || !sessions.isReady) return;
+        awaitingSession.current = false;
+        setGeneration((value) => value + 1);
+      }),
+    [sessions],
+  );
 
   const { services, titleArticles } = useMemo(() => {
     const auth = sessions;
@@ -237,7 +269,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     const downloads = new DownloadStore(clientId || 'anonymous');
     const shards = new CatalogueShardCache(catalogue, slices);
     const articles = new TitleArticlesSource(shards, clientStore, `macha.title-articles.${clientId || 'anonymous'}`);
-    const mediaApi = new MediaApi(catalogue, articles.current, new OfflineLibrary(downloads, articles.current), connectivity, () =>
+    const mediaApi = new MediaApi(catalogue, slices, articles.current, new OfflineLibrary(downloads, articles.current), connectivity, () =>
       mayRequestMedia(accessRef.current),
     );
     const built: Omit<MachaServices, keyof AccountStores> = {
@@ -254,6 +286,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       clientId,
       articles: articles.current,
       lists: new MachaMediaListApi(fake ?? catalogue),
+      slices,
     };
     return { services: built, titleArticles: articles };
     // `generation` is deliberate: reconfiguring must hand screens fresh services.
@@ -540,16 +573,19 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
-   * A change of access kind re-runs every screen's load. Access is learned after
-   * the first (optimistic) load, so a refused viewer's failed load would
-   * otherwise stick even though `MediaApi` could now serve the local library.
+   * A change in whether the cluster may be asked re-runs every screen's load.
+   * Access is learned after the first (optimistic) load, so a refused viewer's
+   * failed load would otherwise stick even though `MediaApi` could now serve
+   * the local library. `unknown` to `granted` changes nothing, so it does not
+   * reload: the session-ready reload has already asked.
    */
-  const lastAccessKind = useRef(access.kind);
+  const mayRequest = mayRequestMedia(access);
+  const lastMayRequest = useRef(mayRequest);
   useEffect(() => {
-    if (lastAccessKind.current === access.kind) return;
-    lastAccessKind.current = access.kind;
+    if (lastMayRequest.current === mayRequest) return;
+    lastMayRequest.current = mayRequest;
     setGeneration((value) => value + 1);
-  }, [access.kind]);
+  }, [mayRequest]);
 
   const signIn = useCallback(
     async (credentials: SessionCredentials) => {

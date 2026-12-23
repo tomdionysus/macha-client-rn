@@ -1,14 +1,15 @@
 import { useDeferredValue, useMemo, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, orderMedia, type MediaSortKey } from '@machafoundation/core';
+import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, type MediaSortKey } from '@machafoundation/core';
 import type { MediaSummary } from '../types';
 import { MediaGrid } from './MediaGrid';
 import { SearchIcon } from './Icons';
 import { colors, radius, space, type as typography } from './theme';
 import { pluralize } from './format';
-import { EmptyState } from './Status';
+import { EmptyState, Loading } from './Status';
 import { SortControl } from './SortControl';
-import { useMacha, useProblems } from '../providers/MachaProvider';
+import { useProblems } from '../providers/MachaProvider';
+import { useOrderedMedia } from '../hooks/useOrderedMedia';
 import { describeEmptyLibrary } from '../state/problems';
 import type { CardShape } from './MediaCard';
 
@@ -31,18 +32,17 @@ export function Library({ items, onOpen, noun, shape, header, onRefresh, refresh
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<MediaSortKey>(DEFAULT_LIBRARY_SORT);
   const problems = useProblems();
-  const { articles } = useMacha();
-  // The field updates at once; sorting and filtering the whole list follow
-  // when React is free, so a keystroke never waits on the grid.
+  // The field updates at once; filtering follows when React is free, so a
+  // keystroke never waits on the grid.
   const deferredFilter = useDeferredValue(filter);
+  // Core's orders; title ignores leading articles, so "The Matrix" files under M.
+  const sorted = useOrderedMedia(items, sort, LIBRARY_SORTS);
 
   const visible = useMemo(() => {
     const needle = deferredFilter.trim().toLowerCase();
-    // Core's orders; title ignores leading articles, so "The Matrix" files under M.
-    const sorted = orderMedia(items, sort, LIBRARY_SORTS, articles());
-    if (!needle) return sorted;
+    if (!sorted || !needle) return sorted ?? [];
     return sorted.filter((item) => item.title.toLowerCase().includes(needle));
-  }, [items, deferredFilter, sort, articles]);
+  }, [sorted, deferredFilter]);
 
   return (
     <MediaGrid
@@ -73,7 +73,9 @@ export function Library({ items, onOpen, noun, shape, header, onRefresh, refresh
       }
       empty={
         // An empty unfiltered library is explained from the cluster's problems.
-        deferredFilter.trim() ? (
+        !sorted ? (
+          <Loading />
+        ) : deferredFilter.trim() ? (
           <EmptyState title={`No ${noun} match “${deferredFilter.trim()}”`} />
         ) : (
           <EmptyState {...describeEmptyLibrary(noun, problems)} />

@@ -2,6 +2,7 @@ import {
   currentAvailability,
   MachaConnectionError,
   MachaMediaApi,
+  type TimeSlices,
   type ArtworkSource,
   type ItemAvailability,
   type SearchCategoryKey,
@@ -25,6 +26,8 @@ export class MediaApi {
 
   constructor(
     private readonly catalogue: ClusterCatalogueApi,
+    /** Core's long list work (joins, summaries) runs in these slices. */
+    slices: TimeSlices,
     /** The server's leading title words; asked at each use, since they arrive later. */
     articles: () => TitleArticles,
     private readonly offline?: OfflineLibrary,
@@ -36,7 +39,7 @@ export class MediaApi {
      */
     private readonly mayRequest?: () => boolean,
   ) {
-    this.live = new MachaMediaApi(catalogue, undefined, articles);
+    this.live = new MachaMediaApi(catalogue, slices, undefined, articles);
   }
 
   /**

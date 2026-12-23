@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   DEFAULT_SEARCH_CATEGORIES,
   DEFAULT_SEARCH_SORT,
   isSearchable,
-  orderMedia,
   SEARCH_CATEGORIES,
   SEARCH_SORTS,
   type MediaSortKey,
@@ -11,6 +10,7 @@ import {
 } from '@machafoundation/core';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAsync } from '../hooks/useAsync';
+import { useOrderedMedia } from '../hooks/useOrderedMedia';
 import { useMacha } from '../providers/MachaProvider';
 import { SearchIcon } from '../ui/Icons';
 import { CATEGORY_LABELS } from '../ui/labels';
@@ -61,7 +61,7 @@ export default function SearchScreen() {
   const idle = debounced.length === 0;
   // Relevance is the node's own order; the others are core's, the same four
   // choices every client offers.
-  const ordered = useMemo(() => (results.value ? orderMedia(results.value, sort, SEARCH_SORTS, articles()) : undefined), [results.value, sort, articles]);
+  const ordered = useOrderedMedia(results.value, sort, SEARCH_SORTS);
 
   // The field and controls are the grid's header, so the one list keeps the
   // field (and its focus) while results come and go.
@@ -113,7 +113,7 @@ export default function SearchScreen() {
             <EmptyState title="Search your catalogue" detail="Everything here comes from your own nodes." />
           ) : !searchable ? (
             <EmptyState title={NOTHING_FOUND} />
-          ) : results.loading && !results.value ? (
+          ) : (results.loading && !results.value) || (results.value && !ordered) ? (
             <Loading />
           ) : results.error ? (
             <ErrorState error={results.error} onRetry={results.refresh} />

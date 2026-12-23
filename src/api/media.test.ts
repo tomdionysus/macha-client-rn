@@ -5,6 +5,7 @@ import {
   MachaClusterRouteError,
   MachaConnectionError,
   SessionNotStartedError,
+  TimeSlices,
 } from '@machafoundation/core';
 import { MediaApi } from './media';
 import { OfflineLibrary } from './offlineLibrary';
@@ -16,6 +17,7 @@ function apiFailingWith(error: unknown, connectivity: Connectivity): MediaApi {
   const catalogue = { list: () => Promise.reject(error) };
   return new MediaApi(
     catalogue as unknown as ConstructorParameters<typeof MediaApi>[0],
+    new TimeSlices(() => 0, () => Promise.resolve()),
     () => undefined,
     new OfflineLibrary(new DownloadStore('test-client'), () => undefined),
     connectivity,
