@@ -164,7 +164,13 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
 - Committed and pushed (Tom, 2026-12-23): the slices wiring,
   `useOrderedMedia` and the launch fix (`138c7e5`), the probe and marks
   (`f952d38`). Scripts: scratchpad `measure-live.sh <run>`.
-- The A85 is on 0.14.1 again (4/4 reachable), stay-awake off.
+- **The A85 runs develop (Tom, 2026-12-23: "Build a production from
+  develop and install it"):** a release build of `01174f5`, no probe flag,
+  core linked at `008a8ec` (dist hash `3277b548ee82`); versionName 0.14.1,
+  versionCode 1401, APK sha256 `47d55d0d5034...` (scratchpad
+  `apks/develop-01174f5.apk`); 4/4 reachable; stay-awake off. The S23 stays
+  on 0.14.1-core0.24. Test builds go on the A85 only with this build put
+  back afterwards, not 0.14.1.
 
 Next, in order:
 1. The first two launch pauses (ours): 260 ms from the first render, and
@@ -214,7 +220,7 @@ Expo SDK newer than 57 exists and what security fixes it has.
 
 **Release 0.14.2, held** until playback, sign-out and sign-in pass on both
 phones and Tom says yes. Refresh `LLMS.yaml` (version, `checked_against`) in
-the release commit. The A85 and S23 run `0.14.1-core0.24`
+the release commit. The S23 runs `0.14.1-core0.24` (the A85 runs develop, above)
 (`~/.cache/macha-rn-release/0.14.1-core0.24.apk`, sha256 `ec0a5c62...`).
 A85 playback is mine now that it is on adb.
 
