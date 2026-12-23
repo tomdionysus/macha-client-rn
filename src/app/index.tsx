@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { newestCatalogueFirst } from '../api/media';
 import { useAsync } from '../hooks/useAsync';
@@ -34,6 +34,9 @@ export default function HomeScreen() {
 
   const home = useAsync((signal) => media.home(signal), [media, generation]);
   const [resumable, setResumable] = useState<PlaybackProgress[]>(() => continueWatching.list());
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1') console.log(`macha-probe mark home-value=${home.value ? 'set' : 'none'} at=${Math.round(performance.now())}`);
+  }, [home.value]);
 
   const refresh = useCallback(() => {
     setResumable(continueWatching.list());

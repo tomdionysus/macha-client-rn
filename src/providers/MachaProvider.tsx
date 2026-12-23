@@ -7,6 +7,10 @@ import { ClusterCatalogueApi } from '../api/catalogue';
 import {
   CatalogueShardCache,
   ClusterEndpointRouter,
+  DEFAULT_LIBRARY_SORT,
+  LIBRARY_SORTS,
+  orderMedia,
+  orderMediaInSlices,
   ContinueWatchingStore,
   EndpointBandwidth,
   EndpointHealthMonitor,
@@ -46,13 +50,18 @@ import {
   filterLoop,
   LagMonitor,
   probeLists,
+  probeRawLists,
+  probeWholeLists,
   type PauseKind,
   type ProbeHost,
+  type RawListStep,
   type ShardSource,
+  type WholeListStep,
 } from '../bench/listProbe';
 import { DownloadManager } from '../downloads/DownloadManager';
 import { MusicLibraryStore } from '../state/musicLibrary';
 import { PlaylistStore } from '@machafoundation/core';
+import type { MediaSummary } from '../types';
 
 import { clientStore } from '../state/storage';
 import { secureStorage } from '../state/secureStorage';
@@ -333,6 +342,71 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       probeLag.stop();
     };
   }, [fake]);
+
+  // A test build against a real cluster logs the longest JavaScript task of
+  // every half second, so a lock-up can be placed against what was on screen.
+  useEffect(() => {
+    if (fake || process.env.EXPO_PUBLIC_MACHA_LAG_LOG !== '1') return;
+    const host: ProbeHost = {
+      now: () => performance.now(),
+      tick: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+      log: (line) => console.log(line),
+    };
+    const lag = new LagMonitor(host);
+    const probeLag = new LagMonitor(host);
+    lag.start();
+    probeLag.start();
+    // Each stall over 50 ms, logged as it ends, so logcat shows what ran in it.
+    let watching = true;
+    void (async () => {
+      while (watching) {
+        const before = host.now();
+        await host.tick();
+        const gap = host.now() - before;
+        if (gap > 50) host.log(`macha-probe stall ms=${Math.round(gap)} from=${Math.round(before)}`);
+      }
+    })();
+    const report = setInterval(() => lag.take(), 500);
+    const sortOnce = (items: readonly unknown[]) =>
+      orderMedia(items as readonly MediaSummary[], DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, services.articles());
+    const sortSliced = (items: readonly unknown[]) =>
+      orderMediaInSlices(items as readonly MediaSummary[], DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, services.articles(), services.slices);
+    const steps: WholeListStep[] = (['movies', 'shows', 'albums', 'artists', 'tracks'] as const).map((name) => ({
+      name,
+      load: () => services.media[name](),
+      sortOnce,
+      sortSliced,
+    }));
+    // Straight from a node, for core to choose a page size.
+    const probeRouter = new ClusterEndpointRouter(services.registry);
+    const get = (path: string) =>
+      probeRouter.request(async (endpoint) => {
+        const response = await services.auth.fetch(`${endpoint.baseUrl}/api/v1/${path}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status} for ${path}`);
+        return response;
+      });
+    const raw: RawListStep[] = [
+      { name: 'movies', query: 'type=movie' },
+      { name: 'tracks', query: 'type=track' },
+    ];
+    const failed = (error: unknown) => host.log(`macha-probe failed ${String(error)}`);
+    const probe = setTimeout(() => {
+      probeWholeLists(steps, probeLag, host)
+        .then(() => probeRawLists(raw, [undefined, 100, 200, 500], get, probeLag, host))
+        .catch(failed);
+    }, 40_000);
+    return () => {
+      watching = false;
+      clearTimeout(probe);
+      clearInterval(report);
+      lag.stop();
+      probeLag.stop();
+    };
+  }, [fake, services]);
+
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1') console.log(`macha-probe mark hydrated=${hydrated} generation=${generation} at=${Math.round(performance.now())}`);
+  }, [hydrated, generation]);
 
   // Learn the server's title words once a session can ask; until then the
   // saved list serves.

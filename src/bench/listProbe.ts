@@ -180,6 +180,124 @@ export async function filterLoop(
   host.log(`macha-probe filter-loop kind=${kind.name} finds=${finds} ms=${tenths(host.now() - started)} longest-task-ms=${lag.take()} ${counted.take()}`);
 }
 
+/** One whole-list call, and the sort the screen runs over its answer, in one go and in slices. */
+export interface WholeListStep {
+  name: string;
+  load(): Promise<readonly unknown[]>;
+  sortOnce(items: readonly unknown[]): unknown;
+  sortSliced(items: readonly unknown[]): Promise<unknown>;
+}
+
+/**
+ * Times the whole-list path against a real cluster, one list at a time: the
+ * call (whose longest task is core's parse, copy and summaries), the sort in
+ * one go, the sort in slices with the longest task during it, and
+ * `JSON.parse` alone over the answer's JSON. Written as `macha-probe` lines.
+ */
+export async function probeWholeLists(steps: WholeListStep[], lag: LagMonitor, host: ProbeHost): Promise<void> {
+  const settle = async () => {
+    // Let the monitor record whatever ran before, so it is not charged here.
+    await host.tick();
+    await host.tick();
+    lag.take();
+  };
+  for (const step of steps) {
+    await settle();
+    let started = host.now();
+    const items = await step.load();
+    const loadMs = tenths(host.now() - started);
+    const loadTask = await settledTake(lag, host);
+
+    await settle();
+    started = host.now();
+    step.sortOnce(items);
+    const sortMs = tenths(host.now() - started);
+
+    await settle();
+    started = host.now();
+    await step.sortSliced(items);
+    const slicedMs = tenths(host.now() - started);
+    const slicedTask = await settledTake(lag, host);
+
+    await settle();
+    const text = JSON.stringify(items);
+    started = host.now();
+    JSON.parse(text);
+    const parseMs = tenths(host.now() - started);
+
+    host.log(
+      `macha-probe whole ${step.name} items=${items.length} chars=${text.length} load-ms=${loadMs} ` +
+        `load-longest-task-ms=${loadTask} sort-ms=${sortMs} sliced-sort-ms=${slicedMs} ` +
+        `sliced-longest-task-ms=${slicedTask} parse-ms=${parseMs}`,
+    );
+  }
+}
+
+/**
+ * The monitor's longest gap including the task that just finished: its tick
+ * records a gap only once it runs, so two ticks are let through first.
+ */
+async function settledTake(lag: LagMonitor, host: ProbeHost): Promise<number> {
+  await host.tick();
+  await host.tick();
+  return lag.take();
+}
+
+/** One catalogue list straight from a node, by whole answer or by pages. */
+export interface RawListStep {
+  name: string;
+  /** Query string after `catalogue/items?`, without a cursor. */
+  query: string;
+}
+
+/**
+ * Times catalogue lists straight from a node with the session's fetch, with
+ * no core mapping: for each list and page size, the raw characters, the
+ * longest `JSON.parse` of one answer, wall time, pages, and the longest task
+ * from the first request to the end. `get` takes a path under `/api/v1/`.
+ */
+export async function probeRawLists(
+  steps: RawListStep[],
+  limits: (number | undefined)[],
+  get: (path: string) => Promise<Response>,
+  lag: LagMonitor,
+  host: ProbeHost,
+): Promise<void> {
+  for (const step of steps) {
+    for (const limit of limits) {
+      await host.tick();
+      await host.tick();
+      lag.take();
+      const started = host.now();
+      let cursor: string | undefined;
+      let pages = 0;
+      let chars = 0;
+      let items = 0;
+      let longestParse = 0;
+      do {
+        const query = `${step.query}${limit ? `&limit=${limit}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+        const response = await get(`catalogue/items?${query}`);
+        const text = await response.text();
+        const parseStarted = host.now();
+        const body = JSON.parse(text) as { items?: unknown[]; next_cursor?: string | null };
+        longestParse = Math.max(longestParse, host.now() - parseStarted);
+        pages += 1;
+        chars += text.length;
+        items += body.items?.length ?? 0;
+        // A node that ignores `limit` answers whole once; never follow a cursor
+        // without one.
+        cursor = limit ? (body.next_cursor ?? undefined) : undefined;
+      } while (cursor);
+      const ms = tenths(host.now() - started);
+      const task = await settledTake(lag, host);
+      host.log(
+        `macha-probe raw ${step.name} limit=${limit ?? 'none'} pages=${pages} items=${items} chars=${chars} ` +
+          `ms=${ms} longest-parse-ms=${tenths(longestParse)} longest-task-ms=${task}`,
+      );
+    }
+  }
+}
+
 function tenths(ms: number): number {
   return Math.round(ms * 10) / 10;
 }
