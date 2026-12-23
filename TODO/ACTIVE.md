@@ -63,17 +63,35 @@ catalogue only. Core's whole-list path is unsliced end to end (core's
 reading, unmeasured): one `response.json()` of the kind, a copy of every
 item for absolute artwork URLs, a summary per item, then the sort. Music's
 `albums()` also lists artists; `tracks()` lists tracks, albums and artists.
-- Built: scratchpad `apks/live-lag.apk`, develop against the live cluster,
-  with `EXPO_PUBLIC_MACHA_LAG_LOG=1` logging each JS task over 50 ms every
-  0.5 s (`macha-probe lag`, uncommitted in `MachaProvider.tsx`).
-- Next: on the A85 (Tom has turned debugging on; it had not reappeared on
-  adb at last look), open Films, Shows and Music in turn, read the stalls,
-  then time core's steps apart and send core the split with item counts and
-  response sizes. Core waits for it before changing anything; its first
-  idea is reading today's nodes in smaller pages and slicing the rest. The
-  Tizen TV client ("Macha Client Tizen TV") wants the same findings.
-- Then make every whole-list path non-blocking, or move all lists onto
-  paging, and measure on live nodes before showing Tom.
+- **Measured on the A85, live macnessa (2026-12-23):**
+  - 99th-percentile frame on 0.14.1: Films 500 ms, TV 700 ms, Music 200 ms.
+  - The same on develop (whole-list fallback): 89-105 ms. Films shows
+    placeholders within 1 s, then its 672 films.
+  - Longest JS task on develop: 60-110 ms after each tab tap, and two of
+    260-343 ms in the first 4 s of every launch.
+  - The whole-list split (`probeWholeLists`, test builds with
+    `EXPO_PUBLIC_MACHA_LAG_LOG=1` only). "Task" is the longest the thread
+    was held during core's call; "sort" is `orderMedia` in one go:
+
+    | list | items | JSON | task | sort |
+    |---|---|---|---|---|
+    | movies | 672 | 789 KB | 15 ms | 15 ms |
+    | shows | 147 | 173 KB | 15 ms | 3 ms |
+    | albums | 787 | 912 KB | 72 ms | 30 ms |
+    | artists | 155 | 85 KB | 12 ms | 5 ms |
+    | tracks | 3490 | 4.1 MB | 68 ms | 100 ms |
+
+  - Sent to core, with two asks: a sliced `orderMedia`, and reading
+    today's nodes in smaller pages with the joins sliced (albums and tracks
+    first). Waiting on core's answer. The Tizen TV client has the numbers.
+  - Scripts: scratchpad `measure-live.sh <run>`. APKs: `apks/live-lag.apk`
+    and `apks/live-whole.apk`. The probe code is uncommitted.
+- Next, mine:
+  1. Trace the 260-343 ms launch tasks.
+  2. Move TV and Music onto the windowed grid.
+  3. Wire core's sliced sort and paging when they land.
+  4. Measure again on live nodes before showing Tom.
+- 0.14.1 is back on the A85 (4/4 reachable), with stay-awake off.
 
 Next, in order:
 1. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
