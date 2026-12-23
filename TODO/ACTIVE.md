@@ -70,13 +70,19 @@ In progress, uncommitted (typecheck clean, 436 tests in 45 files green):
 - `Artwork` takes the drawn width; core picks the image size.
 
 Next, in order:
-1. Test APK on the A85 (Tom approved 2026-12-23: a test build, then
-   reinstall 0.14.1 and confirm `probe-cycle reachable`). Built 2026-12-23
-   at 50,000 titles with a 300 ms delay, `networkSecurityConfig` present, at
-   `android/app/build/outputs/apk/release/app-release.apk`. Waiting for the
-   A85's wireless debugging (Tom turned it on; not yet seen over mDNS).
-   Measure: first frame, the longest task and dropped frames while
-   dragging, a tab switch mid-load; read `macha-probe` from logcat for core.
+1. Done 2026-12-23, test APK on the A85 (fake 50,000, delay 300 ms), then
+   0.14.1 reinstalled (sha `ec0a5c62`, `probe-cycle` 4/4 reachable).
+   Films: count and first titles at 1 s; 8 swipes reached title 108;
+   gfxinfo over 677 frames, 99th percentile 26 ms, worst frame 89 ms, 2%
+   janky (0.14.1: 1050 ms, 44%). A tab switch 150 ms into the load acted at
+   once. Core, Films closed (the lag probe's floor is about 12 ms, because
+   RN timers fire on frame boundaries): shard parse 7.5 ms for 250k chars;
+   `refresh` 553 ms, longest task 59 ms; `find` empty 17.7 s for 50,000,
+   longest 21 ms (sliced, but the setTimeout-0 yield costs a frame);
+   `find` typed 559 ms, longest 36 ms. One 260 ms task at start, probably
+   building the fake in the root's useMemo (unconfirmed). Sent to core.
+   The phone's wireless-debugging port was not advertised over mDNS; a port
+   scan of 30000-50000 found it.
 2. Ask Tom to commit the windowed grid on develop.
 3. FlashList v2 against this FlatList, on the same build (Tom: "Test
    FlashList. If it's the usual vendor shite we write our own.").
