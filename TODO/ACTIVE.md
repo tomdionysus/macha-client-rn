@@ -56,22 +56,16 @@ The A85 is on 0.14.1 (4/4 reachable), stay-awake off.
 
 **Now (Tom, 2026-12-23): "The client still locks up while loading on the
 phone"**, on Films, Shows and Music. The phones run 0.14.1, which has none of
-the list work, and on live nodes even develop takes the whole-list path: no
-node serves paged lists, so Films falls back to `media.movies()`, and Shows
-and Music only ever load whole. The "gate met" results were on the fake
-catalogue only. Core's whole-list path is unsliced end to end (core's
-reading, unmeasured): one `response.json()` of the kind, a copy of every
-item for absolute artwork URLs, a summary per item, then the sort. Music's
-`albums()` also lists artists; `tracks()` lists tracks, albums and artists.
+the list work. On live nodes even develop takes the whole-list path: no node
+serves paged lists, so Films falls back to `media.movies()`, and Shows and
+Music only ever load whole. The "gate met" results were on the fake catalogue.
 - **Measured on the A85, live macnessa (2026-12-23):**
   - 99th-percentile frame on 0.14.1: Films 500 ms, TV 700 ms, Music 200 ms.
-  - The same on develop (whole-list fallback): 89-105 ms. Films shows
-    placeholders within 1 s, then its 672 films.
-  - Longest JS task on develop: 60-110 ms after each tab tap, and two of
-    260-343 ms in the first 4 s of every launch.
-  - The whole-list split (`probeWholeLists`, test builds with
-    `EXPO_PUBLIC_MACHA_LAG_LOG=1` only). "Task" is the longest the thread
-    was held during core's call; "sort" is `orderMedia` in one go:
+    On develop (whole-list fallback): 89-105 ms. Films shows placeholders
+    within 1 s, then its 672 films.
+  - The whole-list split before core's slices (`probeWholeLists`, test
+    builds with `EXPO_PUBLIC_MACHA_LAG_LOG=1` only). "Task" is the longest
+    the thread was held during core's call; "sort" is `orderMedia` in one go:
 
     | list | items | JSON | task | sort |
     |---|---|---|---|---|
@@ -81,37 +75,51 @@ item for absolute artwork URLs, a summary per item, then the sort. Music's
     | artists | 155 | 85 KB | 12 ms | 5 ms |
     | tracks | 3490 | 4.1 MB | 68 ms | 100 ms |
 
-  - Core takes (2026-12-23), names not final, **do not code against them
-    until core sends them**:
-    1. a sliced `orderMedia` (same arguments plus `TimeSlices` and a signal,
-       returning a promise), so Library and Music sort in an effect, not in
-       render;
-    2. `MachaMediaApi` takes `TimeSlices` as a fourth argument
-       (`src/api/media.ts:39` passes the provider's);
-    3. a public `TimeSlices.map(items, make, signal)`.
-    It also builds each album's context once, not once per track. Smaller
-    pages only if the next timing calls for it. After it lands, core wants
-    the same table again. The Tizen TV client has the numbers; its Samsung
-    is off until Tom turns it on.
-  - Scripts: scratchpad `measure-live.sh <run>`. APKs: `apks/live-lag.apk`
-    and `apks/live-whole.apk`. The probe code is uncommitted; Tom asked whether it may be committed (no answer yet).
-- Next, mine:
-  1. Trace the 260-343 ms launch tasks (in progress: log each stall over
-     50 ms the moment it ends, beside marks at bundle start, hydration and
-     Home's load, and read logcat around them).
-  2. Move TV and Music onto the windowed grid.
-  3. Wire core's sliced sort and paging when they land.
-  4. Measure again on live nodes before showing Tom.
-- 0.14.1 is back on the A85 (4/4 reachable), with stay-awake off.
+  - **Launch trace** (`apks/live-trace.apk`, two cold starts, results in
+    scratchpad `a85/live/trace/`). Three pauses of 170-290 ms on Home:
+    1. about 250 ms from the provider's first render: hydration, then
+       `generation` 0 and 1, so the services are built twice;
+    2. 170-255 ms straight after, ending just before `generation` 2 (a
+       third build of the services);
+    3. 270-290 ms ending as Home's `media.home()` answers (movies, shows and
+       albums whole, at once), then 70-100 ms pauses while the rails draw.
+    So every launch builds the services three times and reloads each screen
+    on every build (the P2 "generation bump" defect, measured). The probe
+    effect also restarts on each build, which is why each pause was logged
+    once per loop.
+- **Core's sliced lists (dist at `3394a34`, hash `926c2b18d232`):**
+  `new MachaMediaApi(catalogue, slices, artworkHost?, articles?)` (slices
+  required; whole lists fail at run time without it),
+  `orderMediaInSlices(items, key, sorts, articles, slices, signal?)`,
+  `slices.map(items, make, signal?)`. `MediaSort.order()` is gone. Tracks of
+  one album share one `musicContext`: never change it in place. JSON.parse
+  and the artwork-URL copy are still one task per response.
+  - **Wiring, uncommitted, in progress:** `MediaApi` takes the provider's
+    `slices` and passes them to core; the services expose `slices`; Music
+    sorts its tracks in the load with `orderMediaInSlices` (it was sorting
+    3,490 tracks in every render, unmemoised). Still to move: `Library`,
+    search, and the provider's probe sort.
+  - Core wants the table again (each list alone: load wall time, longest
+    task during core's call, sort, longest task during the sliced sort),
+    and JSON.parse timed alone for albums and tracks, to decide paging.
+- The probe and marks (`MachaProvider.tsx`, `listProbe.ts`,
+  `app/index.tsx`) are uncommitted; Tom was asked whether they may be
+  committed (no answer yet). Scripts: scratchpad `measure-live.sh <run>`.
+- The A85 has the trace build on it now; 0.14.1 goes back after the next
+  measurement.
 
 Next, in order:
-1. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
-   with or without Films (timestamps in the root, or the React Profiler).
-2. Sort control (server sorts), the A to Z strip (`titleFrom`, then
-   `window(page.offset, ...)`), the filter over shards with
-   `find(kind, text, sort, signal)` for typed text only, then shows, music,
-   search, and the shard store as files per cluster.
-3. The dependency update (below).
+1. Finish wiring core's sliced sorts (Library, search, the probe), gates,
+   then the table for core on the A85.
+2. Launch: build the services once per account change, not three times, and
+   give the reload its own trigger (see the P2 access-gate item before
+   changing it). Then Home's three whole lists.
+3. Move TV and Music onto the windowed grid.
+4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
+   reaches the nodes.
+5. Sort control (server sorts), the A to Z strip, the typed filter over
+   shards, then search and the shard store.
+6. The dependency update (below).
 
 Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
 budget with either pause, while core measures at most 1.7 ms between clock
@@ -133,10 +141,8 @@ Expo SDK newer than 57 exists and what security fixes it has.
   with `find(kind, text, sort, signal)` and `refresh(onProgress?, signal?)`,
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
-  pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`. `dist`
-  is built at `0432968` from the code of `fca869b` (adds
-  `catalogueSortFor`; the clock is read once every 16 titles in `find` and
-  the fold). Nothing queued for `dist`. Core asks before rebuilding
+  pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`, and the
+  sliced whole lists. `dist` is built at `3394a34`. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
@@ -187,6 +193,11 @@ A85 playback is mine now that it is on adb.
   loader, 4 foot. Citations must match its text (AGENTS.md).
 
 ### Decisions
+
+- 2026-12-23, core: `MachaMediaApi` takes `TimeSlices` as its second,
+  required argument, and whole-list sorts go through `orderMediaInSlices`.
+  Reason: the measured whole-list tasks (up to 100 ms on the A85) break
+  Tom's "DON'T spin the main thread loading".
 
 - 2026-12-23, Tom (core recommending): list slices pause by
   `requestIdleCallback`, not `setTimeout(0)`. Reason: the timer waits a
