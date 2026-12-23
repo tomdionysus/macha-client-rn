@@ -5,6 +5,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { connectionKindOf, setConnectionKind } from '../playback/quality';
 import { ClusterCatalogueApi } from '../api/catalogue';
 import {
+  CatalogueShardCache,
   ClusterEndpointRouter,
   ContinueWatchingStore,
   EndpointBandwidth,
@@ -15,6 +16,7 @@ import {
   configureMachaHost,
   subscribeConnectionState,
   type SessionIdentityChange,
+  type TitleArticles,
 } from '@machafoundation/core';
 import { MediaApi } from '../api/media';
 import { ClusterUsersApi, type CurrentSession } from '../api/users';
@@ -35,6 +37,7 @@ import {
 import { DownloadStore } from '../state/downloads';
 import { Connectivity } from '../state/connectivity';
 import { OfflineLibrary } from '../api/offlineLibrary';
+import { TitleArticlesSource } from '../api/titleArticles';
 import { DownloadManager } from '../downloads/DownloadManager';
 import { MusicLibraryStore } from '../state/musicLibrary';
 import { PlaylistStore } from '@machafoundation/core';
@@ -81,6 +84,8 @@ export interface MachaServices extends AccountStores {
   downloadManager: DownloadManager;
   connectivity: Connectivity;
   clientId: string;
+  /** The server's leading title words, for ordering and search; asked at each use. */
+  articles: () => TitleArticles;
 }
 
 /** Who the current token belongs to, and whether the cluster actually said. */
@@ -190,15 +195,17 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     return () => sessions.stop();
   }, [hydrated, endpoints, registry, router, sessions]);
 
-  const services = useMemo<Omit<MachaServices, keyof AccountStores>>(() => {
+  const { services, titleArticles } = useMemo(() => {
     const auth = sessions;
     const catalogue = new ClusterCatalogueApi(router, auth);
     const playbackApi = new ClusterPlaybackApi(router, auth, sessionLedger);
     const downloads = new DownloadStore(clientId || 'anonymous');
-    const mediaApi = new MediaApi(catalogue, new OfflineLibrary(downloads), connectivity, () =>
+    const shards = new CatalogueShardCache(catalogue);
+    const articles = new TitleArticlesSource(shards, clientStore, `macha.title-articles.${clientId || 'anonymous'}`);
+    const mediaApi = new MediaApi(catalogue, articles.current, new OfflineLibrary(downloads, articles.current), connectivity, () =>
       mayRequestMedia(accessRef.current),
     );
-    return {
+    const built: Omit<MachaServices, keyof AccountStores> = {
       registry,
       auth,
       media: mediaApi,
@@ -210,10 +217,25 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       downloadManager: new DownloadManager(downloads, playbackApi, mediaApi, registry),
       connectivity,
       clientId,
+      articles: articles.current,
     };
+    return { services: built, titleArticles: articles };
     // `generation` is deliberate: reconfiguring must hand screens fresh services.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registry, router, sessions, connectivity, clientId, generation]);
+
+  // Learn the server's title words once a session can ask; until then the
+  // saved list serves.
+  useEffect(() => {
+    let learned = false;
+    const learn = () => {
+      if (learned || !sessions.isReady) return;
+      learned = true;
+      void titleArticles.learn();
+    };
+    learn();
+    return sessions.subscribe(learn);
+  }, [sessions, titleArticles]);
 
   /**
    * The account the per-account stores are keyed by; undefined is none. Read

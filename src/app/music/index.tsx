@@ -37,7 +37,7 @@ const FILTERS: Array<{ value: TrackFilter; label: string }> = [
 ];
 
 export default function MusicScreen() {
-  const { media, generation, playlists } = useMacha();
+  const { media, generation, playlists, articles } = useMacha();
   const musicLibrary = useMusicLibrary();
   const openMedia = useOpenMedia();
   const router = useRouter();
@@ -63,7 +63,7 @@ export default function MusicScreen() {
   const tracks = ((): MediaSummary[] => {
     if (view !== 'tracks') return [];
     // The server lists in key order, so title order is ours to impose.
-    const all = orderMedia(library.value ?? [], DEFAULT_LIBRARY_SORT, LIBRARY_SORTS);
+    const all = orderMedia(library.value ?? [], DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, articles());
     switch (filter) {
       case 'favourites': {
         const favourites = new Set(musicLibrary.favourites());

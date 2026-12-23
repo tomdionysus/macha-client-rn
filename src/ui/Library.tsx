@@ -8,7 +8,7 @@ import { colors, radius, space, type as typography } from './theme';
 import { pluralize } from './format';
 import { EmptyState } from './Status';
 import { SortControl } from './SortControl';
-import { useProblems } from '../providers/MachaProvider';
+import { useMacha, useProblems } from '../providers/MachaProvider';
 import { describeEmptyLibrary } from '../state/problems';
 import type { CardShape } from './MediaCard';
 
@@ -31,6 +31,7 @@ export function Library({ items, onOpen, noun, shape, header, onRefresh, refresh
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<MediaSortKey>(DEFAULT_LIBRARY_SORT);
   const problems = useProblems();
+  const { articles } = useMacha();
   // The field updates at once; sorting and filtering the whole list follow
   // when React is free, so a keystroke never waits on the grid.
   const deferredFilter = useDeferredValue(filter);
@@ -38,10 +39,10 @@ export function Library({ items, onOpen, noun, shape, header, onRefresh, refresh
   const visible = useMemo(() => {
     const needle = deferredFilter.trim().toLowerCase();
     // Core's orders; title ignores leading articles, so "The Matrix" files under M.
-    const sorted = orderMedia(items, sort, LIBRARY_SORTS);
+    const sorted = orderMedia(items, sort, LIBRARY_SORTS, articles());
     if (!needle) return sorted;
     return sorted.filter((item) => item.title.toLowerCase().includes(needle));
-  }, [items, deferredFilter, sort]);
+  }, [items, deferredFilter, sort, articles]);
 
   return (
     <MediaGrid

@@ -35,7 +35,7 @@ const CATEGORIES = SEARCH_CATEGORIES.filter(({ key }) => key !== 'books');
 const NOTHING_FOUND = 'Nothing found. Try different search terms or filters.';
 
 export default function SearchScreen() {
-  const { media, generation } = useMacha();
+  const { media, generation, articles } = useMacha();
   const openMedia = useOpenMedia();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -49,10 +49,10 @@ export default function SearchScreen() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Core's rules decide whether a query is worth sending: "the", "a" and "an"
-  // are never searched on, and two characters must be left. Nothing is sent
+  // Core's rules decide whether a query is worth sending: the server's leading
+  // title words are never searched on, and two characters must be left. Nothing is sent
   // for a query that fails them, or with every category off.
-  const searchable = isSearchable(debounced) && categories.length > 0;
+  const searchable = isSearchable(debounced, articles()) && categories.length > 0;
   const results = useAsync<MediaSummary[]>(
     async (signal) => (searchable ? media.search(debounced, signal, categories) : []),
     [media, generation, debounced, searchable, categories],
@@ -61,7 +61,7 @@ export default function SearchScreen() {
   const idle = debounced.length === 0;
   // Relevance is the node's own order; the others are core's, the same four
   // choices every client offers.
-  const ordered = useMemo(() => (results.value ? orderMedia(results.value, sort, SEARCH_SORTS) : undefined), [results.value, sort]);
+  const ordered = useMemo(() => (results.value ? orderMedia(results.value, sort, SEARCH_SORTS, articles()) : undefined), [results.value, sort, articles]);
 
   // The field and controls are the grid's header, so the one list keeps the
   // field (and its focus) while results come and go.

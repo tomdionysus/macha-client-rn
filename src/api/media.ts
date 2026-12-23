@@ -5,6 +5,7 @@ import {
   type ArtworkSource,
   type ItemAvailability,
   type SearchCategoryKey,
+  type TitleArticles,
 } from '@machafoundation/core';
 import type { ClusterCatalogueApi, CatalogueMediaProfile } from './catalogue';
 import type { ArtworkRef, Episode, LibraryHome, MediaDetails, MediaSummary, SeasonDetails } from '../types';
@@ -24,6 +25,8 @@ export class MediaApi {
 
   constructor(
     private readonly catalogue: ClusterCatalogueApi,
+    /** The server's leading title words; asked at each use, since they arrive later. */
+    articles: () => TitleArticles,
     private readonly offline?: OfflineLibrary,
     private readonly connectivity?: Connectivity,
     /**
@@ -33,7 +36,7 @@ export class MediaApi {
      */
     private readonly mayRequest?: () => boolean,
   ) {
-    this.live = new MachaMediaApi(catalogue);
+    this.live = new MachaMediaApi(catalogue, undefined, articles);
   }
 
   /**

@@ -46,12 +46,13 @@ The design:
    once. Measure before showing Tom.
 
 Next, in order:
-1. Fix the ten call sites core's article cut (`685cf19`) broke: the article
-   list comes from the shard cache (`articles` or `readArticles()`), with a
-   saved copy for offline, passed as `() => shards.articles ?? saved`. Also
-   pass it to `MachaMediaApi` (third argument, `api/media.ts:36`), which
-   does not fail to compile without it. The root is `MachaProvider`'s
-   `services`.
+1. Done, uncommitted: the article list. `TitleArticlesSource`
+   (`api/titleArticles.ts`) answers the shard cache's list, or the copy saved
+   per client id, and learns it once a session is ready. The root passes it
+   to `MediaApi` (then core's `MachaMediaApi`), `OfflineLibrary` and, as
+   `useMacha().articles`, to the sorts and search. A list learned on the
+   first run takes effect when a screen next loads, so nothing re-sorts
+   under the user.
 2. Try FlashList v2 against FlatList on the 50,000 fake (Tom: "Test
    FlashList. If it's the usual vendor shite we write our own.").
 3. Build the windowed grid on core's fakes, falling back to whole lists on

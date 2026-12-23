@@ -16,7 +16,8 @@ function apiFailingWith(error: unknown, connectivity: Connectivity): MediaApi {
   const catalogue = { list: () => Promise.reject(error) };
   return new MediaApi(
     catalogue as unknown as ConstructorParameters<typeof MediaApi>[0],
-    new OfflineLibrary(new DownloadStore('test-client')),
+    () => undefined,
+    new OfflineLibrary(new DownloadStore('test-client'), () => undefined),
     connectivity,
   );
 }

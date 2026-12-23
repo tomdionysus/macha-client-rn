@@ -4,6 +4,7 @@ import {
   searchCategoryOf,
   searchTerms,
   type SearchCategoryKey,
+  type TitleArticles,
 } from '@machafoundation/core';
 import type { DownloadRecord, DownloadStore } from '../state/downloads';
 import { offlineMedia } from '../state/downloads';
@@ -15,7 +16,11 @@ import type { AlbumDetails, ArtistDetails, LibraryHome, MediaDetails, MediaSumma
  * ancestry.
  */
 export class OfflineLibrary {
-  constructor(private readonly downloads: DownloadStore) {}
+  constructor(
+    private readonly downloads: DownloadStore,
+    /** Asked at each use: the server's list arrives after this is built. */
+    private readonly articles: () => TitleArticles,
+  ) {}
 
   private records(): DownloadRecord[] {
     return this.downloads.complete();
@@ -28,7 +33,7 @@ export class OfflineLibrary {
   private byKind(kind: MediaSummary['kind']): MediaSummary[] {
     return this.items()
       .filter((item) => item.kind === kind)
-      .sort((a, b) => compareIndexedTitles(a.title, b.title));
+      .sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
   }
 
   get isEmpty(): boolean {
@@ -72,7 +77,7 @@ export class OfflineLibrary {
         musicContext: context,
       });
     }
-    return [...albums.values()].sort((a, b) => compareIndexedTitles(a.title, b.title));
+    return [...albums.values()].sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
   }
 
   artists(): MediaSummary[] {
@@ -88,7 +93,7 @@ export class OfflineLibrary {
         mediaIds: [],
       });
     }
-    return [...artists.values()].sort((a, b) => compareIndexedTitles(a.title, b.title));
+    return [...artists.values()].sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
   }
 
   /** Series reconstructed from downloaded episodes, same principle as albums. */
@@ -105,7 +110,7 @@ export class OfflineLibrary {
         mediaIds: [],
       });
     }
-    return [...shows.values()].sort((a, b) => compareIndexedTitles(a.title, b.title));
+    return [...shows.values()].sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
   }
 
   home(): LibraryHome {
@@ -114,7 +119,7 @@ export class OfflineLibrary {
 
   search(query: string, categories?: readonly SearchCategoryKey[]): MediaSummary[] {
     const haystack = [...this.movies(), ...this.shows(), ...this.albums(), ...this.artists(), ...this.tracks(), ...this.episodes()];
-    return searchOffline(haystack, query, categories);
+    return searchOffline(haystack, query, this.articles(), categories);
   }
 
   /** Detail for anything reachable offline, assembled from what is stored. */
@@ -191,11 +196,12 @@ export class OfflineLibrary {
 export function searchOffline(
   haystack: readonly MediaSummary[],
   query: string,
+  articles: TitleArticles,
   categories?: readonly SearchCategoryKey[],
 ): MediaSummary[] {
-  if (!isSearchable(query)) return [];
+  if (!isSearchable(query, articles)) return [];
   if (categories && categories.length === 0) return [];
-  const needle = searchTerms(query).toLowerCase();
+  const needle = searchTerms(query, articles).toLowerCase();
   const allowed = categories ? new Set(categories) : undefined;
   return haystack.filter((item) => {
     if (allowed) {
