@@ -94,32 +94,44 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   `slices.map(items, make, signal?)`. `MediaSort.order()` is gone. Tracks of
   one album share one `musicContext`: never change it in place. JSON.parse
   and the artwork-URL copy are still one task per response.
-  - **Wiring, uncommitted, in progress:** `MediaApi` takes the provider's
-    `slices` and passes them to core; the services expose `slices`; Music
-    sorts its tracks in the load with `orderMediaInSlices` (it was sorting
-    3,490 tracks in every render, unmemoised). Still to move: `Library`,
-    search, and the provider's probe sort.
-  - Core wants the table again (each list alone: load wall time, longest
-    task during core's call, sort, longest task during the sliced sort),
-    and JSON.parse timed alone for albums and tracks, to decide paging.
+  - **Wired, uncommitted:** `MediaApi` passes the provider's `slices` to
+    core; the services expose `slices`; `useOrderedMedia` (new hook) sorts
+    in slices in an effect, keeping the previous order until the new one is
+    ready, for `Library` and search; Music sorts its tracks in the load (it
+    sorted 3,490 tracks in every render, unmemoised). Gates: TSC-OK, 436/436.
+  - **Measured on the A85 (`apks/live-sliced.apk`, scratchpad
+    `a85/live/sliced` and `s1`, `s2`), ms, two runs:**
+
+    | list | load | core task | sort once | sliced (task) | parse |
+    |---|---|---|---|---|---|
+    | movies 672 | 360 | 70-79 | 19 | 22 (13) | 13 |
+    | shows 147 | 97-101 | 13-17 | 3.4 | 4 (0-10) | 2.7 |
+    | albums 787 | 613-637 | 75-80 | 35 | 45-49 (12.5) | 15 |
+    | artists 155 | 572-602 | 23 | 4-5 | 5-6 (0) | 2.1 |
+    | tracks 3490 | 988-1035 | 201-211 | 128-131 | 157 (16-17) | 78-80 |
+
+    The sliced sort holds the thread 12-17 ms at most. Core's own call holds
+    it longer than on the old dist (movies 15 to 79, tracks 68 to 211),
+    more than parse alone explains: sent to core. A tab tap now pauses 85 ms
+    at most (was 60-110); 99th-percentile frames 81-105 ms, unchanged. The
+    launch pauses are unchanged; the third (266-283 ms, as `home()`
+    answers) is core's to look at, the first two are ours. Tracks' parse
+    alone is 80 ms, so whole tracks cannot meet the budget without pages.
 - The probe and marks (`MachaProvider.tsx`, `listProbe.ts`,
   `app/index.tsx`) are uncommitted; Tom was asked whether they may be
   committed (no answer yet). Scripts: scratchpad `measure-live.sh <run>`.
-- The A85 has the trace build on it now; 0.14.1 goes back after the next
-  measurement.
+- The A85 is on 0.14.1 again (4/4 reachable), stay-awake off.
 
 Next, in order:
-1. Finish wiring core's sliced sorts (Library, search, the probe), gates,
-   then the table for core on the A85.
-2. Launch: build the services once per account change, not three times, and
+1. Launch: build the services once per account change, not three times, and
    give the reload its own trigger (see the P2 access-gate item before
    changing it). Then Home's three whole lists.
-3. Move TV and Music onto the windowed grid.
-4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
+2. Move TV and Music onto the windowed grid.
+3. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
-5. Sort control (server sorts), the A to Z strip, the typed filter over
+4. Sort control (server sorts), the A to Z strip, the typed filter over
    shards, then search and the shard store.
-6. The dependency update (below).
+5. The dependency update (below).
 
 Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
 budget with either pause, while core measures at most 1.7 ms between clock
