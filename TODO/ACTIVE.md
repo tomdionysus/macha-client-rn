@@ -77,15 +77,18 @@ Next, in order:
    The phone's wireless-debugging port was not advertised over mDNS; a port
    scan of 30000-50000 found it.
 2. Done: committed `14cecaf` (Tom's word).
-3. FlashList v2 against FlatList (Tom: "Test FlashList anyway"). First runs
-   were spoiled by the probe overlapping the Films tap; clean rerun running
-   2026-12-23. Then reinstall 0.14.1, `svc power stayon false`, confirm
-   `probe-cycle`. Send core: refresh, both finds with yields, shard parse,
-   clock-50000. Then ask Tom: keep FlatList or adopt FlashList; drop the
-   dependency if FlatList stays.
-   Interim (dist a9b716d): collator 5.2 us a compare; `find` empty 8.7 s,
-   760 yields; typed 407 ms, 37 yields; start-up task 262-281 ms remains
-   (not the fake; mine to trace).
+3. FlashList v2 against FlatList, measured 2026-12-23 (A85, fake 50,000,
+   core dist a9b716d, two Films runs each, probe held to 60 s):
+   FlatList 99th percentile 27/27 ms, janky 1.5/1.3%, slowest frame
+   125/97 ms; FlashList (vendor defaults) 20/19 ms, 0.8/0.8%, 97/93 ms.
+   Waiting on Tom: keep FlatList or adopt FlashList; drop the dependency if
+   FlatList stays. A85 back on 0.14.1 (4/4 reachable), stay-awake off.
+   Core, probe alone: shard parse 6.6 ms; refresh 470 ms, longest 16-22 ms;
+   find typed 405-424 ms, longest 15-17 ms, about 37 yields; find empty
+   about 9 s, about 800 yields; clock 0.3 us a read; collator 5.2 us a
+   compare. Waiting at each yield is most of find (core's call).
+   Mine: two JS tasks of about 260 ms in the first 6 s of every launch, with
+   or without Films; trace them (React Profiler or timestamps in the root).
 4. Sort control (server sorts), the A to Z strip (`titleFrom`, then
    `window(page.offset, ...)`, core `fc90145`), the filter over shards with
    `find(kind, text, sort, signal)` (now async), then shows, music, search.
