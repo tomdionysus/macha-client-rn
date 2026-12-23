@@ -59,6 +59,16 @@ Next, in order:
    typed find 359/302 ms, longest 17/15 ms, 31/27 yields (was 405-424,
    35-38). Sent to core; about 7 ms of each pause is waiting, now the larger
    share, which core looks at next.
+1a. Done 2026-12-23, core's suggestion: slices pause by `requestIdleCallback`
+   instead of `setTimeout(0)`, which on RN waits for the next frame (11.1 ms
+   at the A85's 90 Hz). A85, two runs, timeout then idle: 100 empty pauses
+   1101-1107 ms then 3 ms; refresh 486-532 then 161-163 ms; typed find
+   299-335 then 100-106 ms. Swiping Films while the find loops for 15 s:
+   99th percentile 17-18 ms in every window (18 with no filter), janky
+   0-0.3%; 45-47 finds by timer, 130-134 by idle; timers not starved
+   (longest gap 28-30 ms). Slices run 9-29 ms against the 4 ms budget with
+   either pause (core's to look at). The root now pauses by idle callback;
+   uncommitted, waiting on Tom's word.
 2. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
    with or without Films (timestamps in the root, or the React Profiler).
 3. Sort control (server sorts), the A to Z strip (`titleFrom`, then
