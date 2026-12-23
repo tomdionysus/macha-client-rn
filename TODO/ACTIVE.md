@@ -123,7 +123,7 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   reads low and is not comparable: the probe took the monitor's figure
   before its tick had recorded the last task. Mended: two ticks before
   `take()`, for the load and the sliced sort.
-- **Launch fix, uncommitted (`MachaProvider.tsx`):** screens reload once,
+- **Launch fix (`MachaProvider.tsx`, `138c7e5`):** screens reload once,
   when a started session first becomes ready (`awaitingSession`, set in the
   seeding effect; `ready` drops only in core's `start()`, so no storm), and
   when endpoints go empty. On access, only when `mayRequestMedia(access)`
@@ -161,15 +161,18 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   - Tab taps: stalls 54-81. 99th-percentile frames: Films 85-89, TV
     93-125, Music 77-93, Home 105-125.
   - Sent to core. The A85 is back on 0.14.1 (4/4), stay-awake off.
-- Uncommitted, awaiting Tom's word: the probe and marks (`MachaProvider.tsx`,
-  `listProbe.ts`, `app/index.tsx`), the slices wiring, `useOrderedMedia`,
-  and the launch fix. Scripts: scratchpad `measure-live.sh <run>`.
+- Committed and pushed (Tom, 2026-12-23): the slices wiring,
+  `useOrderedMedia` and the launch fix (`138c7e5`), the probe and marks
+  (`f952d38`). Scripts: scratchpad `measure-live.sh <run>`.
 - The A85 is on 0.14.1 again (4/4 reachable), stay-awake off.
 
 Next, in order:
 1. The first two launch pauses (ours): 260 ms from the first render, and
    184-313 ms around generation 1, the services built a second time.
-2. Home's pause as `home()` answers (core is looking).
+2. Home's pause as `home()` answers. Core says `home()` is paged and
+   sliced (10-18 ms tasks in Node) and suspects the rails' first render:
+   the mark is in an effect, after the render. Add a mark as `home()`
+   resolves, before `setValue`, to split core's call from the drawing.
 3. Move TV and Music onto the windowed grid.
 4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
@@ -871,7 +874,7 @@ lists on Android. Left over from the 2026-09-21 audit (COMPLETED):
 Both raised and declined at the time; the first is now fixed.
 
 - **The `generation` bump fired on the healthy path.** Fixed on develop
-  (2026-12-23, uncommitted, unmeasured): the bump now keys on
+  (2026-12-23, `138c7e5`): the bump now keys on
   `mayRequestMedia(access)` flipping, and has its own trigger, once when a
   started session first becomes ready, so a cold start no longer sits on
   the downloads and no longer depends on the whoami answering. Measure on
