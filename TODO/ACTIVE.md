@@ -117,27 +117,40 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
     launch pauses are unchanged; the third (266-283 ms, as `home()`
     answers) is core's to look at, the first two are ours. Tracks' parse
     alone is 80 ms, so whole tracks cannot meet the budget without pages.
-- The probe and marks (`MachaProvider.tsx`, `listProbe.ts`,
-  `app/index.tsx`) are uncommitted; Tom was asked whether they may be
-  committed (no answer yet). Scripts: scratchpad `measure-live.sh <run>`.
+- **Core's paged whole lists (dist at `008a8ec`, hash `3277b548ee82`):**
+  whole lists are read from the node in pages of 200 (a guess), each parsed
+  in its own task; no API change. Core showed the load-task column above
+  reads low and is not comparable: the probe took the monitor's figure
+  before its tick had recorded the last task. Mended: two ticks before
+  `take()`, for the load and the sliced sort.
+- **Launch fix, uncommitted (`MachaProvider.tsx`):** screens reload once,
+  when a started session first becomes ready (`awaitingSession`, set in the
+  seeding effect; `ready` drops only in core's `start()`, so no storm), and
+  when endpoints go empty. On access, only when `mayRequestMedia(access)`
+  flips; `unknown` to `granted` no longer reloads.
+- **Raw page-size probe (`probeRawLists`):** movies and tracks straight from
+  a node with the session's fetch, no core mapping, at no limit, 100, 200
+  and 500, following `next_cursor`: pages, chars, wall time, longest parse,
+  longest task. Core sets its page size from it.
+- **Built, not yet measured:** `apks/live-paged.apk` (trust anchor checked)
+  carries all three. Run `measure-live.sh` with two cold starts left on Home
+  (launch marks, then the probes at 40 s), then the tabs; restore 0.14.1.
+  Gates: TSC-OK, 436/436.
+- Uncommitted, awaiting Tom's word: the probe and marks (`MachaProvider.tsx`,
+  `listProbe.ts`, `app/index.tsx`), the slices wiring, `useOrderedMedia`,
+  and the launch fix. Scripts: scratchpad `measure-live.sh <run>`.
 - The A85 is on 0.14.1 again (4/4 reachable), stay-awake off.
 
 Next, in order:
-1. Launch (in progress, reading `src/api/session.ts`): every screen loads
-   three times per launch and only the third reaches the catalogue. gen 0
-   comes before hydration; gen 1 is the seeding effect bumping before the
-   session has started (the answer is the downloads); gen 2 is access going
-   `unknown` to `granted`. Planned fix: bump once when the session becomes
-   ready (and when endpoints go empty), and on access only when
-   `mayRequestMedia(access)` flips (the P2 access-gate item). First check
-   whether `isReady` drops on renewal, which would make it a reload storm.
-   Then Home's three whole lists.
-2. Move TV and Music onto the windowed grid.
-3. Measure on live nodes before showing Tom; restore 0.14.1 and check it
+1. Measure `live-paged.apk` on the A85; send core the raw table and the
+   five lists; report the launch.
+2. Home's three whole lists, if the third pause remains.
+3. Move TV and Music onto the windowed grid.
+4. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
-4. Sort control (server sorts), the A to Z strip, the typed filter over
+5. Sort control (server sorts), the A to Z strip, the typed filter over
    shards, then search and the shard store.
-5. The dependency update (below).
+6. The dependency update (below).
 
 Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
 budget with either pause, while core measures at most 1.7 ms between clock
@@ -160,7 +173,7 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`, and the
-  sliced whole lists. `dist` is built at `3394a34`. Core asks before rebuilding
+  sliced and paged whole lists. `dist` is built at `008a8ec`. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
@@ -212,6 +225,12 @@ A85 playback is mine now that it is on adb.
 
 ### Decisions
 
+- **2026-12-23: screens reload on session readiness, not on access.** Every
+  launch loaded each screen three times, and only the third reached the
+  catalogue. The reload is now armed when a session is started and fires on
+  its first readiness (core clears `ready` only in `start()`, checked), and
+  access reloads only when `mayRequestMedia` flips. Reason: one load per
+  launch, and the catalogue load no longer waits on the whoami.
 - 2026-12-23, core: `MachaMediaApi` takes `TimeSlices` as its second,
   required argument, and whole-list sorts go through `orderMediaInSlices`.
   Reason: the measured whole-list tasks (up to 100 ms on the A85) break
@@ -824,25 +843,14 @@ lists on Android. Left over from the 2026-09-21 audit (COMPLETED):
 
 ## P2: Two defects left in the access gate deliberately
 
-Both raised, both declined at the time, both still true.
+Both raised and declined at the time; the first is now fixed.
 
-- **The `generation` bump fires on the healthy path.** `HomeScreen` loads via
-  `useAsync(..., [media, generation])`, and access goes `unknown → granted` on
-  every successful launch, so **every cold start runs the catalogue load
-  twice**. A flapping cluster can oscillate it. It should key on
-  `mayRequestMedia(access)` changing, a boolean that only flips when the answer
-  does, rather than on `access.kind`.
-  **Do not make that change on its own; checked 2026-09-24.** After
-  `d5a7273` the first cold-start load, which fires before the session
-  manager starts, is answered with the downloads (`isSessionNotStarted`), and
-  the `unknown → granted` bump is the **only** thing that reloads the real
-  catalogue afterwards. Keying on the boolean removes that reload, and a cold
-  start sits on downloads alone. It needs its own trigger first: bump
-  `generation` once the session manager has started. **Related risk to check
-  on the phone:** if access stays `unknown` (the whoami never answers),
-  nothing reloads at all. That screen used to be an error with a retry
-  button; it is now the downloads with no error, and only pull-to-refresh
-  gets the catalogue.
+- **The `generation` bump fired on the healthy path.** Fixed on develop
+  (2026-12-23, uncommitted, unmeasured): the bump now keys on
+  `mayRequestMedia(access)` flipping, and has its own trigger, once when a
+  started session first becomes ready, so a cold start no longer sits on
+  the downloads and no longer depends on the whoami answering. Measure on
+  the A85 (`live-paged.apk`) that a launch loads each screen once.
 - **One node's 401 stands for the whole cluster.** `isAuthRefusal` in
   `MediaApi.serve` (which could not fire at all before `d5a7273`) collapses to the local library without trying another node,
   and the router will not walk on a 4xx. Usually right, because sessions and
