@@ -123,9 +123,15 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
 - The A85 is on 0.14.1 again (4/4 reachable), stay-awake off.
 
 Next, in order:
-1. Launch: build the services once per account change, not three times, and
-   give the reload its own trigger (see the P2 access-gate item before
-   changing it). Then Home's three whole lists.
+1. Launch (in progress, reading `src/api/session.ts`): every screen loads
+   three times per launch and only the third reaches the catalogue. gen 0
+   comes before hydration; gen 1 is the seeding effect bumping before the
+   session has started (the answer is the downloads); gen 2 is access going
+   `unknown` to `granted`. Planned fix: bump once when the session becomes
+   ready (and when endpoints go empty), and on access only when
+   `mayRequestMedia(access)` flips (the P2 access-gate item). First check
+   whether `isReady` drops on renewal, which would make it a reload storm.
+   Then Home's three whole lists.
 2. Move TV and Music onto the windowed grid.
 3. Measure on live nodes before showing Tom; restore 0.14.1 and check it
    reaches the nodes.
