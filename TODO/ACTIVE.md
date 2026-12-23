@@ -53,10 +53,8 @@ Done: `14cecaf` the windowed Films grid (`ui/windowedLayout.ts`,
 `ui/WindowedGrid.tsx`, `hooks/useWindowedList.ts`, Films on it with the
 whole-list fallback, the root's fake-catalogue switch and `bench/listProbe.ts`).
 
-In progress, uncommitted (typecheck clean, 436 tests green):
-- `@shopify/flash-list` 2.0.2 behind `EXPO_PUBLIC_MACHA_GRID_LIST=flashlist`
-  in `WindowedGrid` (vendor defaults), for the comparison only.
-- The probe as core asked: all 64 shards read into a Map first, then a fresh
+Done: the grid on FlashList 2.0.2 (Tom chose it, 2026-12-23), and the probe
+as core asked: all 64 shards read into a Map first, then a fresh
   cache over them; 10,000 collator compares; 50,000 clock reads; yields
   counted per step; two ticks before each step; starts at 60 s, after a
   screen measurement. Build: scratchpad `build2.sh` (both APKs into
@@ -81,8 +79,7 @@ Next, in order:
    core dist a9b716d, two Films runs each, probe held to 60 s):
    FlatList 99th percentile 27/27 ms, janky 1.5/1.3%, slowest frame
    125/97 ms; FlashList (vendor defaults) 20/19 ms, 0.8/0.8%, 97/93 ms.
-   Waiting on Tom: keep FlatList or adopt FlashList; drop the dependency if
-   FlatList stays. A85 back on 0.14.1 (4/4 reachable), stay-awake off.
+   Tom chose FlashList; the FlatList path is removed. A85 back on 0.14.1 (4/4 reachable), stay-awake off.
    Core, probe alone: shard parse 6.6 ms; refresh 470 ms, longest 16-22 ms;
    find typed 405-424 ms, longest 15-17 ms, about 37 yields; find empty
    about 9 s, about 800 yields; clock 0.3 us a read; collator 5.2 us a
@@ -179,6 +176,9 @@ A85 playback is mine now that it is on adb.
 
 ### Decisions
 
+- 2026-12-23, Tom: the windowed grids use FlashList v2, at its defaults.
+  On the A85 at 50,000 titles it met the 100 ms frame gate in both runs
+  (99th percentile 20 ms); FlatList missed it once (125 ms).
 - **2026-12-23, Tom: the list tests run on the A85, as a separate test
   build,** then 0.14.1 goes back on and is checked to reach the nodes.
   Reason: the A85 is the slow phone; the S23 would hide jank.

@@ -254,8 +254,8 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   }, [registry, router, sessions, connectivity, slices, fake, clientId, generation]);
 
   // A test build on the fake catalogue times the list work on the device and
-  // writes it to the log: once, after the first screen has settled, then the
-  // longest JavaScript task of every two seconds.
+  // writes it to the log: the longest JavaScript task of every two seconds,
+  // and once, a minute in, after a screen measurement has finished, the probe.
   useEffect(() => {
     if (!fake) return;
     const host: ProbeHost = {
@@ -268,9 +268,17 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     const probeLag = new LagMonitor(host);
     lag.start();
     probeLag.start();
+    // The root's slicing, with every yield counted.
+    let yields = 0;
+    const counted = new TimeSlices(host.now, () => {
+      yields += 1;
+      return host.tick();
+    });
     const probe = setTimeout(() => {
-      probeLists(fake, new CatalogueShardCache(fake, slices), probeLag, host).catch((error: unknown) => host.log(`macha-probe failed ${String(error)}`));
-    }, 5000);
+      probeLists(fake, (source) => new CatalogueShardCache(source, counted), () => yields, probeLag, host).catch((error: unknown) =>
+        host.log(`macha-probe failed ${String(error)}`),
+      );
+    }, 60_000);
     const report = setInterval(() => host.log(`macha-probe lag longest-task-ms=${lag.take()}`), 2000);
     return () => {
       clearTimeout(probe);
@@ -278,7 +286,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       lag.stop();
       probeLag.stop();
     };
-  }, [fake, slices]);
+  }, [fake]);
 
   // Learn the server's title words once a session can ask; until then the
   // saved list serves.
