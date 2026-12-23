@@ -8,8 +8,8 @@ Ranked P1 (do next) down to P3. There is no P0. **An inherited claim is not
 evidence**: where a peer's claim was checked against source or a device, it
 says so; where it was taken on trust, it says that too.
 
-**Last rationalised 2026-12-22.** Everything finished is in COMPLETED under
-its date; the newest entry is 0.14.1 (2026-11-01, on the Samsung 2026-11-21).
+**Last rationalised 2026-12-23.** Everything finished is in COMPLETED under
+its date; the newest entry is the windowed lists on the A85 (2026-12-23).
 
 ---
 
@@ -23,11 +23,10 @@ deleted. Work on `develop`; `main` only for a release, at Tom's word.
 
 ### Resume here
 
-**In progress (2026-12-22): large lists, redesigned (Tom).** Lists may hold
+**In progress: large lists, redesigned (Tom, 2026-12-22).** Lists may hold
 tens of thousands of titles. They must load asynchronously, never lock the
 screen, never jump, scroll smoothly, and let the user leave at any time.
-Tom: "DON'T spin the main thread loading, even in JS." `9eab789`
-(virtualised grid) only fixed drawing; whole-list loads still block.
+Tom: "DON'T spin the main thread loading, even in JS."
 
 The design:
 1. A screen draws its header and fixed-size placeholders at once; loads are
@@ -45,89 +44,52 @@ The design:
    over 100 ms while scrolling or loading, a tab switch mid-load acts at
    once. Measure before showing Tom.
 
-Done: `b804aec` passes the server's leading title words (shard cache, or
-a copy saved per client id) to core's `MachaMediaApi`, `OfflineLibrary`,
-the sorts and search.
+Built: Films on the windowed grid (`14cecaf`), on FlashList (`b25616f`),
+with the whole-list fallback for nodes that do not page. A85 results are in
+COMPLETED 2026-12-23. Test builds: scratchpad `build2.sh` (prebuild with
+`EXPO_PUBLIC_MACHA_FAKE_CATALOGUE=50000`, `..._FAKE_DELAY_MS=300`), measured
+with `measure-apk.sh <name>` (`S` = adb serial); the probe
+(`bench/listProbe.ts`) runs 60 s after launch in fake builds only.
 
-Done: `14cecaf` the windowed Films grid (`ui/windowedLayout.ts`,
-`ui/WindowedGrid.tsx`, `hooks/useWindowedList.ts`, Films on it with the
-whole-list fallback, the root's fake-catalogue switch and `bench/listProbe.ts`).
-
-Done: the grid on FlashList 2.0.2 (Tom chose it, 2026-12-23), and the probe
-as core asked: all 64 shards read into a Map first, then a fresh
-  cache over them; 10,000 collator compares; 50,000 clock reads; yields
-  counted per step; two ticks before each step; starts at 60 s, after a
-  screen measurement. Build: scratchpad `build2.sh` (both APKs into
-  `apks/`), measure: `measure-apk.sh <name>` (`S` = adb serial).
+**The A85 holds a test build now** (`apks/flashlist-5a8511f.apk`, core dist
+`5a8511f`), not 0.14.1. It was asleep and locked when the probe should have
+run, so nothing was measured. Waiting on Tom to unlock it.
 
 Next, in order:
-1. Done 2026-12-23, test APK on the A85 (fake 50,000, delay 300 ms), then
-   0.14.1 reinstalled (sha `ec0a5c62`, `probe-cycle` 4/4 reachable).
-   Films: count and first titles at 1 s; 8 swipes reached title 108;
-   gfxinfo over 677 frames, 99th percentile 26 ms, worst frame 89 ms, 2%
-   janky (0.14.1: 1050 ms, 44%). A tab switch 150 ms into the load acted at
-   once. Core, Films closed (the lag probe's floor is about 12 ms, because
-   RN timers fire on frame boundaries): shard parse 7.5 ms for 250k chars;
-   `refresh` 553 ms, longest task 59 ms; `find` empty 17.7 s for 50,000,
-   longest 21 ms (sliced, but the setTimeout-0 yield costs a frame);
-   `find` typed 559 ms, longest 36 ms. One 260 ms task at start, probably
-   building the fake in the root's useMemo (unconfirmed). Sent to core.
-   The phone's wireless-debugging port was not advertised over mDNS; a port
-   scan of 30000-50000 found it.
-2. Done: committed `14cecaf` (Tom's word).
-3. FlashList v2 against FlatList, measured 2026-12-23 (A85, fake 50,000,
-   core dist a9b716d, two Films runs each, probe held to 60 s):
-   FlatList 99th percentile 27/27 ms, janky 1.5/1.3%, slowest frame
-   125/97 ms; FlashList (vendor defaults) 20/19 ms, 0.8/0.8%, 97/93 ms.
-   Tom chose FlashList; the FlatList path is removed. A85 back on 0.14.1 (4/4 reachable), stay-awake off.
-   Core, probe alone: shard parse 6.6 ms; refresh 470 ms, longest 16-22 ms;
-   find typed 405-424 ms, longest 15-17 ms, about 37 yields; find empty
-   about 9 s, about 800 yields; clock 0.3 us a read; collator 5.2 us a
-   compare. Waiting at each yield is most of find (core's call).
-   Mine: two JS tasks of about 260 ms in the first 6 s of every launch, with
-   or without Films; trace them (React Profiler or timestamps in the root).
-4. Sort control (server sorts), the A to Z strip (`titleFrom`, then
-   `window(page.offset, ...)`, core `fc90145`), the filter over shards with
-   `find(kind, text, sort, signal)` (now async), then shows, music, search.
-
-**A85 baseline, old build `0.14.1-core0.24`, Films (667), 2026-12-22:**
-blank at 3 s with no spinner; cards between 3 and 6 s; 8 swipes reached only
-the "A" titles; 44% janky frames; 90th, 95th and 99th percentile frames of
-650, 800 and 1050 ms. The scratchpad's `measure.sh` cold-starts the app,
-opens Films (taps gated on focus), screenshots at 1, 3 and 6 s, swipes 8
-times, then reads `gfxinfo`.
+1. On the A85: time core `5a8511f`'s `refresh()` and `find('movie','mead')`
+   (two probe-alone runs: ms, longest task, yields) and send them to core.
+   Compare with `a9b716d`: refresh 469-478 ms, find 405-424 ms, 35-38 yields.
+   Then reinstall 0.14.1 (sha `ec0a5c62`), confirm `probe-cycle` 4/4, and
+   leave stay-awake off.
+2. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
+   with or without Films (timestamps in the root, or the React Profiler).
+3. Sort control (server sorts), the A to Z strip (`titleFrom`, then
+   `window(page.offset, ...)`), the filter over shards with
+   `find(kind, text, sort, signal)` for typed text only, then shows, music,
+   search, and the shard store as files per cluster.
+4. The dependency update (below).
 
 **Queued (coordinator, Tom's order of 2026-12-23):** "At a low priority,
 update common packages and dependencies to their latest versions." After the
 list work: a feature branch, `npm audit` before and after,
 `npx expo install --check` for what SDK 57 pins, the rest to latest; core
-stays on its pins. Report the CVEs fixed to the coordinator.
+stays on its pins. Report the CVEs fixed to the coordinator, and whether an
+Expo SDK newer than 57 exists and what security fixes it has.
 
 **Waiting on others:**
 
-- **Core** ("Macha Client Core"), all on develop, unreleased, tested against
-  fakes only (field names may move):
-  - `5af4491` paged API; `1bbe19d` `find(kind, text, sort)`,
-    `refresh(onProgress)`, `isCatalogueListsUnsupported`, shard store port
-    `read`/`write`/`keep`; `685cf19` article cut (`TitleArticles` required
-    last argument; no built-in default, Tom's ruling).
-  - Wire by hand: `new MachaMediaListApi(catalogue)`,
-    `new CatalogueShardCache(catalogue, store?)`. `byId` batches by 100 and
-    drops missing ids: match by id. Shards are about 17 MB of JSON on live-a;
-    back the store with files per cluster, cleared at sign-out.
-  - In `dist`, uncommitted: `MachaConnectionError.original`, with the error
-    logged on `route-endpoint-failed`; `artworkUrls(ref, width?)`; session
-    errors no longer charged as unreachable.
-  - `7262eca` pushed with those; `dist` is built from it.
-  - `79d9c95` `WindowedList`, `TimeSlices`, `FakeCatalogueLists`
-    (`@machafoundation/core/testing`); `fc90145` pages carry `offset`, so
-    `titleFrom` finds a jump. `dist` built from `fc90145`. Shard cache is
-    now `(source, slices, store?)`; `find` and `refresh` take a signal.
-    It cannot split `JSON.parse` of one shard: **measure a 270 KB shard's
-    parse on the A85**. If it is over budget, the fix is smaller server
-    answers or the windowed list alone, not core.
-  - Asked: a windowed list by offset (`window(start, count)`), no long JS
-    tasks, a 50,000-title fake. Asked to warn before rebuilding `dist`.
+- **Core** ("Macha Client Core"), on develop, unreleased, tested against
+  fakes: the paged list API, `CatalogueShardCache(source, slices, store?)`
+  with `find(kind, text, sort, signal)` and `refresh(onProgress?, signal?)`,
+  `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
+  budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
+  pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`. `dist`
+  is built from `5a8511f` (code change `8e3ea79`: the clock is read once
+  every 16 titles in `find` and the fold). Core asks before rebuilding
+  `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
+  a blank filter (use the windowed list); keep the 4 ms budget and the
+  setTimeout-0 yield until the next timings. It cannot split one shard's
+  `JSON.parse` (6.6 ms on the A85, within budget).
 - **Server** ("Macha"): sorted, paged `catalogue/items`, now asked for
   `offset` too; `ancestors`; shards; artwork in six widths (160, 320, 480,
   720, 1280, 1920; a missing size answered with the next larger). After
@@ -181,6 +143,7 @@ A85 playback is mine now that it is on adb.
   (99th percentile 20 ms); FlatList missed it once (125 ms).
 - **2026-12-23, Tom: the list tests run on the A85, as a separate test
   build,** then 0.14.1 goes back on and is checked to reach the nodes.
+  Tom wanted FlashList tested even though FlatList had met the gate.
   Reason: the A85 is the slow phone; the S23 would hide jank.
 - **2026-12-23: grid cells have a fixed height** (artwork, one title line,
   one detail line, scaled by font scale up to 2) and rows are keyed by
@@ -195,7 +158,6 @@ A85 playback is mine now that it is on adb.
     total; offset with cursor is 400 `bad_query`; a bad offset is 400
     `bad_offset`; positions move as the catalogue changes, so resize from
     each answer's total.
-  - Try FlashList v2; if it disappoints, write our own list.
   - Build now on core's fakes, falling back to whole lists on old nodes.
   - The A85 stays on 0.14.1 until the new lists are ready.
 - **2026-12-22, Tom: the server makes artwork in six widths for every
@@ -242,7 +204,7 @@ A85 playback is mine now that it is on adb.
 
 ### Open, in order
 
-1. **The build** in *Resume here*. The second A85 (`...5398`) still has
+1. **The lists** in *Resume here*. The second A85 (`...5398`) still has
    the 2026-10-01 experiment build and wants the same APK when it is reachable.
 2. **See the availability markers on a device** (the server is past 0.83.0, so
    this can run now): a partial and an unavailable title on cards, rows, the

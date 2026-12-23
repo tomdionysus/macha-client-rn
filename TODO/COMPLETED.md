@@ -8,6 +8,48 @@ Newest first.
 
 ---
 
+## 2026-12-23: windowed lists on the A85, FlatList against FlashList
+
+All on the A85 (`...5410`), a fake catalogue of 50,000 films answering after
+300 ms, test builds only; 0.14.1 went back on after each round and reached
+4 of 4 nodes. gfxinfo over the Films grid with 8 swipes; core timed by the
+probe in the same build with no grid on screen. The lag probe's floor is
+about 12 ms because RN timers fire on frame boundaries.
+
+**Baseline, 0.14.1, Films at 667 titles (2026-12-22):** blank at 3 s with no
+spinner, cards between 3 and 6 s, 8 swipes reached only the "A" titles; 44%
+janky, 99th percentile 1050 ms.
+
+**The windowed grid (`14cecaf`, core dist `fc90145`):** count and first
+titles at 1 s, 8 swipes reached title 108; 99th percentile 26 ms, worst frame
+89 ms, 2% janky; a tab switch 150 ms into the load acted at once. Core then:
+`refresh` 553 ms with a 59 ms task, typed `find` 559 ms with a 36 ms task.
+Both long tasks were the fake and the probe, not core; the probe was fixed to
+read the shards first and to settle before each step.
+
+**FlatList against FlashList v2 (core dist `a9b716d`, two runs each):**
+
+| | Janky | 99th percentile | Slowest frames |
+|---|---|---|---|
+| FlatList | 1.5%, 1.3% | 27, 27 ms | 125, 97 ms |
+| FlashList (defaults) | 0.8%, 0.8% | 20, 19 ms | 97, 93 ms |
+
+Tom chose FlashList (`b25616f`); the FlatList path was removed. Typecheck
+clean, 45 files and 436 tests.
+
+**Core, probe alone, both builds:** one shard's `JSON.parse` 6.6 ms (249,659
+chars); 10,000 collator compares 52 ms; 50,000 clock reads 15.2 ms; `refresh`
+469-478 ms, longest task 16-22 ms, 41 yields; typed `find` 405-424 ms,
+longest 15-17 ms, 35-38 yields; blank `find` about 9 s, about 800 yields (no
+screen calls it). Most of a typed `find` is waiting at the yields, not work.
+Unexplained: two JS tasks of about 260 ms in the first 6 s of every launch.
+
+Device notes: the A85's wireless-debugging port was once not advertised over
+mDNS (a port scan of 30000-50000 found it); `svc power stayon usb` keeps it
+awake for a run and must be turned off after.
+
+---
+
 ## 2026-11-01: 0.14.1, a login on clusters that refuse guest sessions
 
 **The bug (Tom):** on a cluster with anonymous sessions off (macnessa from
