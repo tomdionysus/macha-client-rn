@@ -54,6 +54,27 @@ with `measure-apk.sh <name>` (`S` = adb serial); the probe
 
 The A85 is on 0.14.1 (4/4 reachable), stay-awake off.
 
+**Now (Tom, 2026-12-23): "The client still locks up while loading on the
+phone"**, on Films, Shows and Music. The phones run 0.14.1, which has none of
+the list work, and on live nodes even develop takes the whole-list path: no
+node serves paged lists, so Films falls back to `media.movies()`, and Shows
+and Music only ever load whole. The "gate met" results were on the fake
+catalogue only. Core's whole-list path is unsliced end to end (core's
+reading, unmeasured): one `response.json()` of the kind, a copy of every
+item for absolute artwork URLs, a summary per item, then the sort. Music's
+`albums()` also lists artists; `tracks()` lists tracks, albums and artists.
+- Built: scratchpad `apks/live-lag.apk`, develop against the live cluster,
+  with `EXPO_PUBLIC_MACHA_LAG_LOG=1` logging each JS task over 50 ms every
+  0.5 s (`macha-probe lag`, uncommitted in `MachaProvider.tsx`).
+- Next: on the A85 (Tom has turned debugging on; it had not reappeared on
+  adb at last look), open Films, Shows and Music in turn, read the stalls,
+  then time core's steps apart and send core the split with item counts and
+  response sizes. Core waits for it before changing anything; its first
+  idea is reading today's nodes in smaller pages and slicing the rest. The
+  Tizen TV client ("Macha Client Tizen TV") wants the same findings.
+- Then make every whole-list path non-blocking, or move all lists onto
+  paging, and measure on live nodes before showing Tom.
+
 Next, in order:
 1. Trace the two JS tasks of about 260 ms in the first 6 s of every launch,
    with or without Films (timestamps in the root, or the React Profiler).
@@ -84,8 +105,9 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`. `dist`
-  is built from `99b4248` (code as `5a8511f`: the clock is read once every
-  16 titles in `find` and the fold). Nothing queued for `dist`. Core asks before rebuilding
+  is built at `0432968` from the code of `fca869b` (adds
+  `catalogueSortFor`; the clock is read once every 16 titles in `find` and
+  the fold). Nothing queued for `dist`. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
