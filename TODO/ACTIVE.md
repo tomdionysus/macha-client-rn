@@ -76,18 +76,26 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
 - **Narrow contexts, uncommitted (gates TSC-OK, 436/436):** `Artwork`
   reads `useCardServices()` (media, downloads, download manager; changes
   only on a services rebuild); `useAuthHeaders()` reads one provider-level
-  value instead of each card subscribing to the session and fetching the
-  token; badges and `useUnavailable` use `useHasLocalCopy`, a
-  `useSyncExternalStore` selector on the download manager that re-renders
-  only when that title's stored-copy answer changes (before, a finished
-  download showed only on some unrelated provider change). Building
-  `apks/live-narrow.apk` to measure pauses 1 and 2 (two cold starts,
-  `HOME_WAIT=15 TAB_WAIT=5`), then put back `apks/develop-01174f5.apk`.
+  value; badges and `useUnavailable` use `useHasLocalCopy`, a
+  `useSyncExternalStore` selector that re-renders only when that title's
+  stored-copy answer changes (before, a finished download showed on a badge
+  only on some unrelated provider change). Measured (`apks/live-narrow.apk`,
+  `a85/live/narrow1`, `narrow2`): pauses 1 and 2 unchanged (260-265,
+  188-289 ms). Expected in hindsight: both end before `home-value=set`, so
+  no cards exist yet. Kept for the badge fix and later re-renders.
+- **What pauses 1 and 2 are:** marks are logged in effects, after each
+  commit. Two gaps hold no React render: 605-714 ms (after the hydrated
+  commit, when the seeding effect calls `sessions.start`) and 714-837 ms
+  (before the provider re-renders on session ready), about 230 ms together.
+  Building `apks/live-session.apk` with marks on the seed, `sessions.start`,
+  each session notification and the health monitor's start (test builds
+  only), to say whether that is core's session start or Fabric's commit.
 
 Next, in order:
-1. Measure `live-narrow.apk`; if pauses 1 and 2 fall, commit. Then cut
-   the provider's re-renders per launch (Home re-renders 4-5 times in
-   each pause), and a fresh production build of develop for the A85.
+1. Measure `live-session.apk`, put back `apks/develop-01174f5.apk`; send
+   core its share if the session start is the cost; commit the narrow
+   contexts and marks. Then cut Home's re-renders (10 per launch), and a
+   fresh production build of develop for the A85.
 2. Move TV and Music onto the windowed grid.
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
