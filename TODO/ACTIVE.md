@@ -92,18 +92,18 @@ Launch: done, in COMPLETED 2026-12-24 (`d8490c6` lazy audio, `fe8a27d`
 baseline profile).
 
 Next, in order:
-1. **In progress: TV and Music onto the windowed grid.** Written, not yet
-   gated or committed: `src/ui/PagedLibrary.tsx` holds Films' former
-   pattern (`useWindowedList` over `lists.page({kind, sort: 'title',
-   offset, limit})`, `WindowedGrid`, a whole-list `Library` fallback on
-   `isCatalogueListsUnsupported`/unreachable/auth, a retry while the
-   session starts); `movies/index.tsx` and `shows/index.tsx` now use it.
-   Left: Music albums and artists (`music/index.tsx`, header = the
-   segments), then typecheck, tests, a test APK on the A85. Tracks after:
-   a row list with local filters (favourites, recent, most played) needs
-   its own design. Core confirmed the kinds (`show`, `album`, `artist`)
-   and the fallback (2026-12-24). The A85 was lent to Anghammarad RN
-   Mobile at about 17:40Z; wait for its "done".
+1. **TV and Music onto the windowed grid: committed `e09ffaf`, not yet
+   on a device.** `src/ui/PagedLibrary.tsx` serves Films, TV, and Music's
+   albums and artists; Music loads only Tracks whole. Gates: typecheck
+   clean, 436/436. Left: a test APK on the A85 once core's dist rebuild
+   (sortTitle) lands and Anghammarad returns the phone (lent about 17:40Z).
+   Core's fake answers only `movie` (other kinds total 0): asked core for
+   the other kinds; until then TV and Music on a fake build prove only
+   that nothing loads whole. **On live nodes (0.97.3) these screens still
+   take the whole-list fallback: the lock-up there ends only when the
+   server's 0.98.0 is deployed**, which needs Tom's yes via the server
+   session. Tracks after: a row list with local filters needs its own
+   design.
 2. The first frame after hydration (94-156 ms compiled).
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
