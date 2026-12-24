@@ -64,11 +64,12 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   not pushed: `f08c13b` (rails: Home's pause 245-255 to 123-129 ms),
   `67ac7cf` (narrow card contexts; fixes badges missing a finished
   download; did not move the launch pauses, since no cards exist then).
-- **The A85 runs develop (Tom, 2026-12-23):** a release build of `01174f5`,
-  no probe flag, core dist `008a8ec` (hash `3277b548ee82`), versionCode 1401,
-  scratchpad `apks/develop-01174f5.apk` (sha256 `47d55d0d5034...`). Test
-  builds go on the A85 and this build goes back afterwards, not 0.14.1.
-  Tom on it: "Much better, well done". The S23 stays on 0.14.1-core0.24.
+- **The A85 runs develop (Tom, 2026-12-23):** a release build of `fe8a27d`
+  (lazy audio, baseline profile), no probe flag, core dist `008a8ec`,
+  versionCode 1401, scratchpad `apks/develop-fe8a27d.apk` (sha256
+  `e6dde71755c4...`), compiled by a forced `bg-dexopt`: cold start 1178 ms,
+  4/4 nodes. Test builds go on the A85 and this build goes back afterwards,
+  not 0.14.1. The S23 stays on 0.14.1-core0.24.
 - **Tools for the launch:** `apks/live-trace2.apk` (temporary
   `HermesSamplingProfiler` after `loadReactNative`; `android/` restored from
   `android-backup/`, checked with cmp). Hermes trace
@@ -79,37 +80,27 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   monotonic + 5140136870088 ns; `performance.now()` is monotonic ms. RN
   timers fire on the UI thread's frames, so the stall probe reports UI work
   as stalls.
-- **Placed on the trace:** pause 1 is the UI thread's first frame (view
-  creation about 1 ms a view, first draw 121 ms); pause 2 is the rest of
-  that draw plus react-native-track-player's `MusicService` created on the
-  UI thread (58 ms) by the eager `ensureAudioEngine()` in PlaybackProvider;
-  the rails pause is ExpoImage premounts and a 74 ms layout frame.
-- **The APK runs uncompiled.** A sideloaded install is `status=verify`
-  (no AOT). `cmd package compile -m speed -f` on the test build: TotalTime
-  1733-1806 to 1458-1506 ms, pause 1 260-280 to 96-98 ms, pause 2 gone
-  (66 ms at most), first frame after hydration 141-185 ms (unchanged),
-  rails 106-115 ms. A baseline profile (androidx.profileinstaller plus a
-  `baseline-prof.txt`, by a config plugin since `android/` is generated)
-  gets this on first launches; ART's background dexopt gets it on its
-  own only after days of use. Tom: add it (Decisions, 2026-12-24).
-- **Uncommitted: lazy audio setup** (gates TSC-OK, 436/436): the eager
-  `ensureAudioEngine()` is gone; `loadAudioTrack` sets the player up on
-  the first play; `stopAudio` already skips a player never set up. Check a
-  music play, pause, next and the notification on the A85 before
-  committing.
-- The A85 is back on `apks/develop-01174f5.apk` (4/4), stay-awake off, and
-  is free to "Anghammarad RN Mobile" for a dependency test; it will say
-  when done.
+- **Launch, done (2026-12-24):** the pauses were the UI thread's first
+  mount and draw run uncompiled, plus the music player's service started at
+  launch. `d8490c6` sets the player up on the first play (play, pause, next
+  and the notification checked on the A85). `fe8a27d` ships a baseline
+  profile (`plugins/withMachaBaselineProfile.js`). A85, reinstall, one
+  launch, forced `bg-dexopt`, against the same build without it: cold start
+  1690-1718 to 1169-1211 ms, first pause 279-282 to 71-72 ms, session-ready
+  pause gone, launch to Home resolved 1096-1277 to 710-964 ms. The first
+  launch after an install stays uncompiled (1872 ms) until the phone's
+  idle dexopt. Raw: scratchpad `a85/dexopt-control.txt`,
+  `a85/dexopt-profile.txt`.
+- **Refreshing the profile** when native modules change: install a build,
+  use the launch, lists and music, then `adb shell pm dump-profiles
+  foundation.macha.client`, pull
+  `/data/misc/profman/foundation.macha.client-primary.prof.txt`, run
+  `python3 scripts/prof2baseline.py <dump> baseline-prof.txt`, and
+  `gzip -9` it to `plugins/baseline-prof.txt.gz`. Measure with scratchpad
+  `tools/dexopt-measure.sh <apk>`.
 
 Next, in order:
-1. Test build with lazy audio (`apks/live-lazyaudio.apk`, built): measure
-   launch, check music playback, commit. Then the baseline profile: capture
-   the A85's JIT profile after real use (`pm dump-profiles
-   --dump-classes-and-methods`), keep React Native, Fabric, Expo and our
-   classes, build, and measure a fresh install after one launch and a forced
-   `bg-dexopt` against the same procedure without it. Then the first frame
-   after hydration (141-185 ms even compiled). Then a fresh production
-   build of develop.
+1. The first frame after hydration (94-156 ms compiled).
 2. Move TV and Music onto the windowed grid.
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
