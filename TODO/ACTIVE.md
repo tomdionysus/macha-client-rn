@@ -58,45 +58,27 @@ the list work. On live nodes even develop takes the whole-list path: no node
 serves paged lists, so Films falls back to `media.movies()`, and Shows and
 Music only ever load whole. The "gate met" results were on the fake catalogue.
 - Measured history (live nodes, whole-list split, launch trace, sliced and
-  paged lists, page-size probe, launch split, rails fix): COMPLETED
-  2026-12-23, "live nodes on the A85". Where it stands: develop's 99th
-  percentile frames are 57-125 ms against 0.14.1's 200-700; the third launch
-  pause (Home's rails drawing) is down to 123-129 ms in `f08c13b`; pauses 1
-  (259-283 ms, first mount after hydration) and 2 (160-299 ms, session
-  ready) are React re-rendering every card, the target of the narrow
-  contexts below. Core's paged whole lists hold the thread 22-41 ms per
-  page; core's page size is fixed at 200.
-- Committed: `138c7e5`, `f952d38` (pushed); `f08c13b` (not pushed).
+  paged lists, page-size probe, launch split, rails fix, narrow contexts,
+  traces): COMPLETED 2026-12-23, "live nodes on the A85". Develop's 99th
+  percentile frames are 57-125 ms against 0.14.1's 200-700. Committed and
+  not pushed: `f08c13b` (rails: Home's pause 245-255 to 123-129 ms),
+  `67ac7cf` (narrow card contexts; fixes badges missing a finished
+  download; did not move the launch pauses, since no cards exist then).
 - **The A85 runs develop (Tom, 2026-12-23):** a release build of `01174f5`,
   no probe flag, core dist `008a8ec` (hash `3277b548ee82`), versionCode 1401,
   scratchpad `apks/develop-01174f5.apk` (sha256 `47d55d0d5034...`). Test
   builds go on the A85 and this build goes back afterwards, not 0.14.1.
   Tom on it: "Much better, well done". The S23 stays on 0.14.1-core0.24.
-
-- **Narrow contexts (`67ac7cf`, committed, not pushed):** cards read a
-  narrow context; a badge re-renders only when its title's stored copy
-  changes (fixes badges missing a finished download). Did not move pauses 1
-  and 2 (`a85/live/narrow1`, `narrow2`): no cards exist then.
-- **What pauses 1 and 2 are (`apks/live-session.apk`, `a85/live/sess1`,
-  `sess2`):** the seed takes 1.2 ms, `sessions.start` 17-18 ms, the health
-  monitor's start 0.7-1.5 ms, Home's renders a few ms each. Each pause ends
-  in a 115-128 ms tail with nothing marked, straight after Home's last
-  render (after the hydrated commit, and after generation 1's).
-- **Traced (`apks/live-trace2.apk`, temporary `HermesSamplingProfiler` in
-  `MainApplication` after `loadReactNative`; `android/` restored from
-  scratchpad `android-backup/`, checked with cmp):** the Hermes trace
-  (`a85/trace2/launch.cpuprofile`, scratchpad `tools/trace_windows.py`)
-  has no JS frame in 12 of 23 samples in pause 1 and 21 of 26 in pause 2:
-  the JS thread is idle or in native code, not running our JS. A Perfetto
-  system trace of the same build (`a85/perfetto/launch.pftrace`, config
-  `tools/launch.pbtx`, analysis `tools/pf_launch.py <trace> <js tid>` in
-  `venv-perfetto`) shows the UI thread busy: one `Choreographer#doFrame`
-  of 209 ms (Fabric `mountViews` 86 ms, then traversal/draw 121 ms with
-  `Record View#draw()` 84 ms), another of 74 ms (`mountViews` 42 ms).
-  RN timers fire on the UI thread's frames, so the stall probe sees UI
-  work as stalls. Aligning: trace boottime = monotonic + 5140136870088 ns
-  (`clock_snapshot`); `performance.now()` is monotonic ms. Next: place the
-  pauses on the trace and see which views are mounted and drawn.
+- **Tools for the launch:** `apks/live-trace2.apk` (temporary
+  `HermesSamplingProfiler` after `loadReactNative`; `android/` restored from
+  `android-backup/`, checked with cmp). Hermes trace
+  `a85/trace2/launch.cpuprofile` (`tools/trace_windows.py`): the JS thread
+  is mostly idle in the pauses. Perfetto `a85/perfetto/launch.pftrace`
+  (config `tools/launch.pbtx`; `tools/pf_launch.py`, `tools/pf_windows.py
+  <trace> <js tid> lo:hi...` in `venv-perfetto`). Trace boottime =
+  monotonic + 5140136870088 ns; `performance.now()` is monotonic ms. RN
+  timers fire on the UI thread's frames, so the stall probe reports UI work
+  as stalls.
 - **Placed on the trace:** pause 1 is the UI thread's first frame (view
   creation about 1 ms a view, first draw 121 ms); pause 2 is the rest of
   that draw plus react-native-track-player's `MusicService` created on the
@@ -109,7 +91,7 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   rails 106-115 ms. A baseline profile (androidx.profileinstaller plus a
   `baseline-prof.txt`, by a config plugin since `android/` is generated)
   gets this on first launches; ART's background dexopt gets it on its
-  own only after days of use. Asked Tom.
+  own only after days of use. Tom asked 2026-12-24.
 - **Uncommitted: lazy audio setup** (gates TSC-OK, 436/436): the eager
   `ensureAudioEngine()` is gone; `loadAudioTrack` sets the player up on
   the first play; `stopAudio` already skips a player never set up. Check a
