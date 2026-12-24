@@ -97,10 +97,10 @@ Next, in order:
 1. **Live nodes still serve whole lists.** TV, Music albums and artists
    page like Films (COMPLETED 2026-12-24), but nodes on 0.97.3 take the
    whole-list fallback: the lock-up there ends only when the server's
-   0.98.0 is deployed. Tom said yes to asking (2026-12-24); the server
-   session answered that 0.98.0 is unreleased (its branch also holds
-   unfinished live inputs, release tests not run) and is asking Tom how
-   to get there. It will tell me as each node reaches 0.98.0; then check
+   0.98.0 is deployed. Tom said yes to asking (2026-12-24); Tom then told
+   the server session: live inputs are finished first, then 0.98.0 is
+   released; no date. So the whole-list fallback is what the phone meets
+   on the live cluster for now, and its lock-up is the critical path. It will tell me as each node reaches 0.98.0; then check
    the phone against the live nodes. Tracks: a row
    list with local filters needs its own design.
 2. The first frame after hydration (94-156 ms compiled).
