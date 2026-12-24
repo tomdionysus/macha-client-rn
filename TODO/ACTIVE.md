@@ -92,15 +92,18 @@ Launch: done, in COMPLETED 2026-12-24 (`d8490c6` lazy audio, `fe8a27d`
 baseline profile).
 
 Next, in order:
-1. **In progress: TV and Music onto the windowed grid.** Films' pattern
-   (`src/app/movies/index.tsx`: `useWindowedList` over `lists.page({kind,
-   sort, offset, limit})`, `WindowedGrid`, whole-list fallback on
-   `isCatalogueListsUnsupported`/unreachable/auth, retry while the session
-   starts) made shared, then used by TV (`shows/index.tsx`), Music albums
-   and artists (`music/index.tsx`). Tracks after: a row list with local
-   filters (favourites, recent, most played) needs its own design. Core's
-   kinds and sorts: `CataloguePageQuery` in
-   `../macha-ts/src/api/CatalogueListApi.ts` (line 9 on).
+1. **In progress: TV and Music onto the windowed grid.** Written, not yet
+   gated or committed: `src/ui/PagedLibrary.tsx` holds Films' former
+   pattern (`useWindowedList` over `lists.page({kind, sort: 'title',
+   offset, limit})`, `WindowedGrid`, a whole-list `Library` fallback on
+   `isCatalogueListsUnsupported`/unreachable/auth, a retry while the
+   session starts); `movies/index.tsx` and `shows/index.tsx` now use it.
+   Left: Music albums and artists (`music/index.tsx`, header = the
+   segments), then typecheck, tests, a test APK on the A85. Tracks after:
+   a row list with local filters (favourites, recent, most played) needs
+   its own design. Core confirmed the kinds (`show`, `album`, `artist`)
+   and the fallback (2026-12-24). The A85 was lent to Anghammarad RN
+   Mobile at about 17:40Z; wait for its "done".
 2. The first frame after hydration (94-156 ms compiled).
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
@@ -948,6 +951,12 @@ Do not chase a self-changing node count as a bug.
 ---
 
 ## Waiting on other sessions
+
+- **Core, announced 2026-12-24, not yet in dist:** `MediaSummary.sortTitle`
+  (only when filed under another title) and `orderedTitle(item)`. When it
+  lands, pass `orderedTitle(item)` where the client orders or letters by
+  title itself (`src/api/offlineLibrary.ts`, `compareIndexedTitles`). Core
+  will say before it rebuilds dist.
 
 **The laws standardisation is done everywhere** (COMPLETED 2026-09-24):
 - the server renumbered in `c85ba51`;
