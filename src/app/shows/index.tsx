@@ -1,20 +1,16 @@
-import { useAsync } from '../../hooks/useAsync';
+import { useCallback } from 'react';
 import { useMacha } from '../../providers/MachaProvider';
-import { Library } from '../../ui/Library';
+import { PagedLibrary } from '../../ui/PagedLibrary';
 import { Screen } from '../../ui/Screen';
-import { ErrorState, Loading } from '../../ui/Status';
-import { useOpenMedia } from '../../ui/navigation';
+
+const NOUN = ['series', 'series'] as const;
 
 export default function ShowsScreen() {
-  const { media, generation } = useMacha();
-  const openMedia = useOpenMedia();
-  const shows = useAsync((signal) => media.shows(signal), [media, generation]);
-
+  const { media } = useMacha();
+  const whole = useCallback((signal: AbortSignal) => media.shows(signal), [media]);
   return (
     <Screen title="TV" scrollable={false}>
-      {!shows.value && shows.loading ? <Loading /> : null}
-      {!shows.value && shows.error ? <ErrorState error={shows.error} onRetry={shows.refresh} /> : null}
-      {shows.value ? <Library items={shows.value} onOpen={openMedia} noun="series" onRefresh={shows.refresh} refreshing={shows.refreshing} /> : null}
+      <PagedLibrary kind="show" shape="poster" noun={NOUN} whole={whole} />
     </Screen>
   );
 }

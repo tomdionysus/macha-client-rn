@@ -14,12 +14,11 @@ import { DownloadButton } from '../../ui/DownloadButton';
 import { Artwork } from '../../ui/Artwork';
 import { AvailabilityBadge, UNAVAILABLE_OPACITY, useUnavailable } from '../../ui/AvailabilityBadge';
 import { ChevronRightIcon, DownloadIcon, HeartFilledIcon, HeartIcon, PlusIcon, ShuffleIcon } from '../../ui/Icons';
-import { Library } from '../../ui/Library';
+import { PagedLibrary } from '../../ui/PagedLibrary';
 import { HeaderButton, Screen } from '../../ui/Screen';
 import { EmptyState, ErrorState, Loading } from '../../ui/Status';
 import { Button, Segmented } from '../../ui/controls';
 import { pluralize } from '../../ui/format';
-import { useOpenMedia } from '../../ui/navigation';
 import { useBottomChromeInset } from '../../ui/chrome';
 import { usePlaylists, useMusicLibrary } from '../../hooks/usePlaylists';
 import { colors, radius, space, type as typography, TOUCH_TARGET } from '../../ui/theme';
@@ -36,10 +35,12 @@ const FILTERS: Array<{ value: TrackFilter; label: string }> = [
   { value: 'added', label: 'Recently added' },
 ];
 
+const ALBUM_NOUN = ['album', 'albums'] as const;
+const ARTIST_NOUN = ['artist', 'artists'] as const;
+
 export default function MusicScreen() {
   const { media, generation, playlists, articles, slices } = useMacha();
   const musicLibrary = useMusicLibrary();
-  const openMedia = useOpenMedia();
   const router = useRouter();
   const { start, setShuffle, busy } = usePlayback();
   const bottomInset = useBottomChromeInset();
@@ -48,19 +49,19 @@ export default function MusicScreen() {
   const [filter, setFilter] = useState<TrackFilter>('all');
   const [adding, setAdding] = useState<MediaSummary[] | undefined>(undefined);
 
+  // Only tracks are loaded whole here, for their local filters; albums and
+  // artists are paged by `PagedLibrary`.
   const library = useAsync(
     async (signal) =>
-      view === 'artists'
-        ? media.artists(signal)
-        : view === 'tracks'
-          ? // The server lists in key order, so title order is ours to impose,
-            // in slices, so a long list never holds the thread.
-            orderMediaInSlices(await media.tracks(signal), DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, articles(), slices, signal)
-          : view === 'albums'
-            ? media.albums(signal)
-            : [],
+      view === 'tracks'
+        ? // The server lists in key order, so title order is ours to impose,
+          // in slices, so a long list never holds the thread.
+          orderMediaInSlices(await media.tracks(signal), DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, articles(), slices, signal)
+        : [],
     [media, generation, view, slices, articles],
   );
+  const wholeAlbums = useCallback((signal: AbortSignal) => media.albums(signal), [media]);
+  const wholeArtists = useCallback((signal: AbortSignal) => media.artists(signal), [media]);
 
   const tracks = useMemo((): MediaSummary[] => {
     if (view !== 'tracks') return [];
@@ -191,7 +192,7 @@ export default function MusicScreen() {
     );
   }
 
-  // Albums and artists are a grid that owns the scroll, like the tracks list.
+  // Albums and artists are a paged grid that owns the scroll, like the tracks list.
   if (view === 'albums' || view === 'artists') {
     return (
       <Screen
@@ -202,22 +203,14 @@ export default function MusicScreen() {
             <DownloadIcon size={19} />
           </HeaderButton>
         }>
-        {library.value ? (
-          <Library
-            items={library.value}
-            onOpen={openMedia}
-            noun={view}
-            shape="square"
-            header={segments}
-            onRefresh={library.refresh}
-            refreshing={library.refreshing}
-          />
-        ) : (
-          <>
-            {segments}
-            {library.error ? <ErrorState error={library.error} onRetry={library.refresh} /> : <Loading />}
-          </>
-        )}
+        <PagedLibrary
+          key={view}
+          kind={view === 'albums' ? 'album' : 'artist'}
+          shape="square"
+          noun={view === 'albums' ? ALBUM_NOUN : ARTIST_NOUN}
+          whole={view === 'albums' ? wholeAlbums : wholeArtists}
+          header={segments}
+        />
       </Screen>
     );
   }
