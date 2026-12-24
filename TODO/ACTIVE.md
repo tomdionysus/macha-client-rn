@@ -92,18 +92,23 @@ Launch: done, in COMPLETED 2026-12-24 (`d8490c6` lazy audio, `fe8a27d`
 baseline profile).
 
 Next, in order:
-1. **TV and Music onto the windowed grid: committed `e09ffaf`, not yet
-   on a device.** `src/ui/PagedLibrary.tsx` serves Films, TV, and Music's
-   albums and artists; Music loads only Tracks whole. Gates: typecheck
-   clean, 436/436. Left: a test APK on the A85 once core's dist rebuild
-   (sortTitle) lands and Anghammarad returns the phone (lent about 17:40Z).
-   Core's fake answers only `movie` (other kinds total 0): asked core for
-   the other kinds; until then TV and Music on a fake build prove only
-   that nothing loads whole. **On live nodes (0.97.3) these screens still
-   take the whole-list fallback: the lock-up there ends only when the
-   server's 0.98.0 is deployed**, which needs Tom's yes via the server
-   session. Tracks after: a row list with local filters needs its own
-   design.
+1. **TV and Music onto the windowed grid: done on the A85 (2026-12-24),
+   test build `44a5270`, core dist `ead6523`, fake 50,000 of each of
+   movie, show, album, artist at 300 ms a page, compiled.** Each: open the
+   tab, a shot at 1 s, 8 swipes, gfxinfo.
+
+   | Screen | At 1 s | 8 swipes reached | Janky | 99th pct |
+   |---|---|---|---|---|
+   | TV | count and titles | 87 | 1.1% | 24 ms |
+   | Albums | placeholders, tab still sliding | 119 | 0.8% | 23 ms |
+   | Artists | count and titles | 119 | 0.1% | 16 ms |
+   | Films (check) | count and titles | n/a | 0.9% | 20 ms |
+
+   Move to COMPLETED once the production build is back on. **On live nodes
+   (0.97.3) these screens still take the whole-list fallback: the lock-up
+   there ends only when the server's 0.98.0 is deployed** (Tom's yes, via
+   the server session). Tracks: a row list with local filters needs its
+   own design.
 2. The first frame after hydration (94-156 ms compiled).
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
@@ -132,8 +137,8 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`, and the
-  sliced and paged whole lists. `dist` is built at `310687a` (hash
-  `8eadcd754e28`, the final 0.98.0 list contract, fakes only); the A85's
+  sliced and paged whole lists. `dist` is built at `38c1235` (hash
+  unchecked, the final 0.98.0 list contract, fakes only); the A85's
   build has `008a8ec`. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
@@ -952,11 +957,6 @@ Do not chase a self-changing node count as a bug.
 
 ## Waiting on other sessions
 
-- **Core, announced 2026-12-24, not yet in dist:** `MediaSummary.sortTitle`
-  (only when filed under another title) and `orderedTitle(item)`. When it
-  lands, pass `orderedTitle(item)` where the client orders or letters by
-  title itself (`src/api/offlineLibrary.ts`, `compareIndexedTitles`). Core
-  will say before it rebuilds dist.
 
 **The laws standardisation is done everywhere** (COMPLETED 2026-09-24):
 - the server renumbered in `c85ba51`;
