@@ -20,8 +20,6 @@ On the A85, test build `44a5270`, core dist `ead6523`, fake 50,000 of
 each of movie, show, album and artist at 300 ms a page, compiled. Each tab:
 opened, a shot at 1 s, 8 swipes, gfxinfo.
 
-tab, a shot at 1 s, 8 swipes, gfxinfo.
-
 | Screen | At 1 s | 8 swipes reached | Janky | 99th pct |
 |---|---|---|---|---|
 | TV | count and titles | 87 | 1.1% | 24 ms |
