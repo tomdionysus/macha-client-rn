@@ -103,7 +103,10 @@ Next, in order:
    on the live cluster for now, and its lock-up is the critical path. It will tell me as each node reaches 0.98.0; then check
    the phone against the live nodes. Tracks: a row
    list with local filters needs its own design.
-2. The first frame after hydration (94-156 ms compiled).
+2. The first frame after hydration (94-156 ms compiled). This is what is
+   left of the lock-up on live nodes: the fallback itself was brought to
+   14-41 ms longest tasks and 77-125 ms 99th-percentile frames on
+   2026-12-23 (COMPLETED), so the remaining pauses are at launch.
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
 4. Sort control (server sorts), the A to Z strip, the typed filter over
