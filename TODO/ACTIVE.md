@@ -97,15 +97,33 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   work as stalls. Aligning: trace boottime = monotonic + 5140136870088 ns
   (`clock_snapshot`); `performance.now()` is monotonic ms. Next: place the
   pauses on the trace and see which views are mounted and drawn.
-- The A85 holds `live-trace2.apk`, stay-awake on. "Anghammarad RN Mobile"
-  will ask for it again (about 10 min, a dependency update); say yes once
-  the develop build is back on.
+- **Placed on the trace:** pause 1 is the UI thread's first frame (view
+  creation about 1 ms a view, first draw 121 ms); pause 2 is the rest of
+  that draw plus react-native-track-player's `MusicService` created on the
+  UI thread (58 ms) by the eager `ensureAudioEngine()` in PlaybackProvider;
+  the rails pause is ExpoImage premounts and a 74 ms layout frame.
+- **The APK runs uncompiled.** A sideloaded install is `status=verify`
+  (no AOT). `cmd package compile -m speed -f` on the test build: TotalTime
+  1733-1806 to 1458-1506 ms, pause 1 260-280 to 96-98 ms, pause 2 gone
+  (66 ms at most), first frame after hydration 141-185 ms (unchanged),
+  rails 106-115 ms. A baseline profile (androidx.profileinstaller plus a
+  `baseline-prof.txt`, by a config plugin since `android/` is generated)
+  gets this on first launches; ART's background dexopt gets it on its
+  own only after days of use. Asked Tom.
+- **Uncommitted: lazy audio setup** (gates TSC-OK, 436/436): the eager
+  `ensureAudioEngine()` is gone; `loadAudioTrack` sets the player up on
+  the first play; `stopAudio` already skips a player never set up. Check a
+  music play, pause, next and the notification on the A85 before
+  committing.
+- The A85 is back on `apks/develop-01174f5.apk` (4/4), stay-awake off, and
+  is free to "Anghammarad RN Mobile" for a dependency test; it will say
+  when done.
 
 Next, in order:
-1. Place the pauses on the Perfetto trace; find which views the big
-   mount and draw are (likely the whole Stack and Home's placeholders
-   drawn at once, then remounted on generation 1); fix; measure; put back
-   `apks/develop-01174f5.apk`. Then a fresh production build of develop.
+1. Test build with lazy audio: measure launch, check music playback,
+   commit. Then the baseline profile if Tom agrees, and the first frame
+   after hydration (141-185 ms even compiled). Then a fresh production
+   build of develop.
 2. Move TV and Music onto the windowed grid.
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
