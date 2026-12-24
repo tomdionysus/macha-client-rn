@@ -86,8 +86,18 @@ meets.
   to `plugins/baseline-prof.txt.gz`; measure with `tools/dexopt-measure.sh`.
 
 Next, in order:
-1. **The first mount after hydration** (127-156 then 101-126 ms, above):
-   find what the UI thread mounts and draws then, and cut it.
+1. **The first mount after hydration** (127-156 then 101-126 ms, above).
+   Perfetto (`a85/perfetto2/launch.pftrace`, offset 2626314756862,
+   `tools/pf_frame.py`, `tools/pf_state.py`): one 155 ms frame, 67 ms of it
+   running in `Record View#draw()`, with 36 `topSvgLayout` events. The
+   Macha mark (watermark at 260 dp on every screen, 34 dp on Home) is an
+   SVG with a mask, which react-native-svg composites per pixel on the UI
+   thread. Fix in the working tree, not committed: `src/ui/Logo.tsx` draws
+   PNGs (`assets/images/macha-logo{,@2x,@3x}.png`, rendered by
+   `rsvg-convert` from `assets/brand/macha-logo.svg`); `machaLogo.ts`
+   removed. Test build `apks/live-pnglogo.apk` (core dist `ba839732f590`)
+   is installed; measuring waits on the A85 being unlocked. Then check
+   whether the unmasked SVG icons still cost anything.
 2. The `home()` pause (104-111 ms).
 3. When the server says a node is on 0.98.0, check the phone against it.
 4. Tracks: a row list with local filters needs its own design.
@@ -115,10 +125,10 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`, and the
-  sliced and paged whole lists. `dist` is built at `38c1235` (hash
-  unchecked, the final 0.98.0 list contract, fakes only). Core has
-  `7b49b9b` (refused writes) and the player contract `7862f98` on develop
-  and will rebuild `dist` once with both, telling me first. Core asks before rebuilding
+  sliced and paged whole lists. `dist` is
+  now built from `c1d820c` (hash `ba839732f590`, 2026-12-24): adds the
+  `refused` kind, the player contract (`Platform.playerFor`), and
+  `MusicLibraryStore`; typecheck and 437/437 tests pass against it. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
@@ -141,6 +151,15 @@ Expo SDK newer than 57 exists and what security fixes it has.
   repeat-one counting as a start (today repeat-one never clears
   `countedPlayRef`, `PlaybackProvider.tsx:1378`, so it counts once);
   tracks only; inject a clock.
+  Landed on core develop `7500eab` (not in dist, fakes only): `new
+  MusicLibraryStore(clientId, account, storage, now)`, rebuilt per account;
+  `recordPlay({ id, kind })` counts tracks only; `new
+  MusicPlayCounter(record, now)` replaces `countedPlayRef`: `started(item)`
+  on every start and on repeat-one's restart, `sample(isPlaying)` on each
+  time update and play-state change, `stopped()` on giving up. The old row
+  `macha.musicLibrary.v1.<clientId>` moves to the first named account; keep
+  loading that prefix at hydration. In dist since `c1d820c` (hash
+  `ba839732f590`, 2026-12-24); adopting it is queued after the launch work.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2; "push" for the plan commits after `84a8682`.
 
