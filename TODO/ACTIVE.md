@@ -81,22 +81,30 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   `sess2`):** the seed takes 1.2 ms, `sessions.start` 17-18 ms, the health
   monitor's start 0.7-1.5 ms, Home's renders a few ms each. Each pause ends
   in a 115-128 ms tail with nothing marked, straight after Home's last
-  render: after the hydrated commit (pause 1) and after generation 1's
-  (pause 2). Pause 2 also holds 84 ms before the ready notification. So:
-  commit, layout or effects, not core. Building `apks/live-trace2.apk`: a
-  Hermes sampling trace of the first 20 s (`HermesSamplingProfiler` in
-  `MainApplication`, written to the app's external files dir as
-  `launch.cpuprofile`) on an unminified bundle. `android/` is generated
-  and ignored; the two edited files are restored from scratchpad
-  `android-backup/` when the build ends. Check they are before any
-  production build.
-- The A85 is lent to "Anghammarad RN Mobile" (about 30 min from 23:08Z);
-  wait for its "done" before using it.
+  render (after the hydrated commit, and after generation 1's).
+- **Traced (`apks/live-trace2.apk`, temporary `HermesSamplingProfiler` in
+  `MainApplication` after `loadReactNative`; `android/` restored from
+  scratchpad `android-backup/`, checked with cmp):** the Hermes trace
+  (`a85/trace2/launch.cpuprofile`, scratchpad `tools/trace_windows.py`)
+  has no JS frame in 12 of 23 samples in pause 1 and 21 of 26 in pause 2:
+  the JS thread is idle or in native code, not running our JS. A Perfetto
+  system trace of the same build (`a85/perfetto/launch.pftrace`, config
+  `tools/launch.pbtx`, analysis `tools/pf_launch.py <trace> <js tid>` in
+  `venv-perfetto`) shows the UI thread busy: one `Choreographer#doFrame`
+  of 209 ms (Fabric `mountViews` 86 ms, then traversal/draw 121 ms with
+  `Record View#draw()` 84 ms), another of 74 ms (`mountViews` 42 ms).
+  RN timers fire on the UI thread's frames, so the stall probe sees UI
+  work as stalls. Aligning: trace boottime = monotonic + 5140136870088 ns
+  (`clock_snapshot`); `performance.now()` is monotonic ms. Next: place the
+  pauses on the trace and see which views are mounted and drawn.
+- The A85 holds `live-trace2.apk`, stay-awake on. "Anghammarad RN Mobile"
+  will ask for it again (about 10 min, a dependency update); say yes once
+  the develop build is back on.
 
 Next, in order:
-1. When the A85 is back: install `live-trace2.apk`, one cold start, pull
-   `launch.cpuprofile` from `/sdcard/Android/data/foundation.macha.client/files/`,
-   find what fills the two tails, fix it, measure, put back
+1. Place the pauses on the Perfetto trace; find which views the big
+   mount and draw are (likely the whole Stack and Home's placeholders
+   drawn at once, then remounted on generation 1); fix; measure; put back
    `apks/develop-01174f5.apk`. Then a fresh production build of develop.
 2. Move TV and Music onto the windowed grid.
 3. Measure on live nodes before showing Tom; put the develop production
