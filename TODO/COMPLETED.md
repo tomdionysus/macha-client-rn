@@ -8,6 +8,27 @@ Newest first.
 
 ---
 
+## 2026-12-24: launch on the A85, lazy audio and a baseline profile
+
+Gates at each commit: typecheck clean, 436/436 tests.
+
+the pauses were the UI thread's first
+  mount and draw run uncompiled, plus the music player's service started at
+  launch. `d8490c6` sets the player up on the first play (play, pause, next
+  and the notification checked on the A85). `fe8a27d` ships a baseline
+  profile (`plugins/withMachaBaselineProfile.js`). A85, reinstall, one
+  launch, forced `bg-dexopt`, against the same build without it: cold start
+  1690-1718 to 1169-1211 ms, first pause 279-282 to 71-72 ms, session-ready
+  pause gone, launch to Home resolved 1096-1277 to 710-964 ms. The first
+  launch after an install stays uncompiled (1872 ms) until the phone's
+  idle dexopt. Raw: scratchpad `a85/dexopt-control.txt`,
+  `a85/dexopt-profile.txt`.
+
+Tried and kept as measurement only: `cmd package compile -m speed -f` on
+the test build (cold start 1458-1506 ms, first pause 96-98 ms); the
+profile beats it. A Perfetto trace placed the pauses on the UI thread
+(first frame's mount 86 ms and draw 121 ms; MusicService created 58 ms).
+
 ## 2026-12-23: live nodes on the A85, launch and list loads
 
 Tom: "The client still locks up while loading on the phone." Test builds with

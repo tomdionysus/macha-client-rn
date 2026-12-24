@@ -80,17 +80,6 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   monotonic + 5140136870088 ns; `performance.now()` is monotonic ms. RN
   timers fire on the UI thread's frames, so the stall probe reports UI work
   as stalls.
-- **Launch, done (2026-12-24):** the pauses were the UI thread's first
-  mount and draw run uncompiled, plus the music player's service started at
-  launch. `d8490c6` sets the player up on the first play (play, pause, next
-  and the notification checked on the A85). `fe8a27d` ships a baseline
-  profile (`plugins/withMachaBaselineProfile.js`). A85, reinstall, one
-  launch, forced `bg-dexopt`, against the same build without it: cold start
-  1690-1718 to 1169-1211 ms, first pause 279-282 to 71-72 ms, session-ready
-  pause gone, launch to Home resolved 1096-1277 to 710-964 ms. The first
-  launch after an install stays uncompiled (1872 ms) until the phone's
-  idle dexopt. Raw: scratchpad `a85/dexopt-control.txt`,
-  `a85/dexopt-profile.txt`.
 - **Refreshing the profile** when native modules change: install a build,
   use the launch, lists and music, then `adb shell pm dump-profiles
   foundation.macha.client`, pull
@@ -99,9 +88,20 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   `gzip -9` it to `plugins/baseline-prof.txt.gz`. Measure with scratchpad
   `tools/dexopt-measure.sh <apk>`.
 
+Launch: done, in COMPLETED 2026-12-24 (`d8490c6` lazy audio, `fe8a27d`
+baseline profile).
+
 Next, in order:
-1. The first frame after hydration (94-156 ms compiled).
-2. Move TV and Music onto the windowed grid.
+1. **In progress: TV and Music onto the windowed grid.** Films' pattern
+   (`src/app/movies/index.tsx`: `useWindowedList` over `lists.page({kind,
+   sort, offset, limit})`, `WindowedGrid`, whole-list fallback on
+   `isCatalogueListsUnsupported`/unreachable/auth, retry while the session
+   starts) made shared, then used by TV (`shows/index.tsx`), Music albums
+   and artists (`music/index.tsx`). Tracks after: a row list with local
+   filters (favourites, recent, most played) needs its own design. Core's
+   kinds and sorts: `CataloguePageQuery` in
+   `../macha-ts/src/api/CatalogueListApi.ts` (line 9 on).
+2. The first frame after hydration (94-156 ms compiled).
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
 4. Sort control (server sorts), the A to Z strip, the typed filter over
