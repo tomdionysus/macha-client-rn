@@ -36,8 +36,8 @@ fallback (147 series), stay-awake off.
 
 Gates at each commit: typecheck clean, 436/436 tests.
 
-the pauses were the UI thread's first
-  mount and draw run uncompiled, plus the music player's service started at
+The launch: the pauses were the UI thread's first
+mount and draw run uncompiled, plus the music player's service started at
   launch. `d8490c6` sets the player up on the first play (play, pause, next
   and the notification checked on the A85). `fe8a27d` ships a baseline
   profile (`plugins/withMachaBaselineProfile.js`). A85, reinstall, one
