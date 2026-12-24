@@ -137,6 +137,12 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `offset` too; `ancestors`; shards; artwork in six widths (160, 320, 480,
   720, 1280, 1920; a missing size answered with the next larger). After
   0.97.3.
+  Its 0.98.0 notice (2026-12-24, unreleased; `docs/api.md` "Catalogue
+  lists" and "Catalogue change feed" on `feature/stack-config`): default
+  item order by title, `400 stale_cursor`, accent- and article-blind search
+  with `total`. Checked: the client parses none of it directly (core does);
+  only the test-build `probeRawLists` reads raw pages, and a stale cursor
+  there is logged as a probe failure.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2.
 
