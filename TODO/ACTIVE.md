@@ -44,80 +44,61 @@ The design:
    over 100 ms while scrolling or loading, a tab switch mid-load acts at
    once. Measure before showing Tom.
 
-Built: Films on the windowed grid (`14cecaf`), on FlashList (`b25616f`),
-slices pausing by idle callback (`4c02b75`),
-with the whole-list fallback for nodes that do not page. A85 results are in
-COMPLETED 2026-12-23. Test builds: scratchpad `build2.sh` (prebuild with
-`EXPO_PUBLIC_MACHA_FAKE_CATALOGUE=50000`, `..._FAKE_DELAY_MS=300`), measured
-with `measure-apk.sh <name>` (`S` = adb serial); the probe
-(`bench/listProbe.ts`) runs 60 s after launch in fake builds only.
+Built and pushed (to `84a8682`): Films, TV, Music albums and artists on
+the windowed FlashList grid (`src/ui/PagedLibrary.tsx`), slices pausing by
+idle callback, the whole-list fallback for nodes that do not page, lazy
+audio and a baseline profile. A85 results: COMPLETED 2026-12-23 and
+2026-12-24. Fake test builds: `EXPO_PUBLIC_MACHA_FAKE_CATALOGUE=50000`,
+`..._FAKE_DELAY_MS=300`, `..._FAKE_KINDS=movie,show,album,artist`,
+`..._LAG_LOG=1`, measured with scratchpad `tools/measure.sh NAME X Y`.
 
-**Now (Tom, 2026-12-23): "The client still locks up while loading on the
-phone"**, on Films, Shows and Music. The phones run 0.14.1, which has none of
-the list work. On live nodes even develop takes the whole-list path: no node
-serves paged lists, so Films falls back to `media.movies()`, and Shows and
-Music only ever load whole. The "gate met" results were on the fake catalogue.
-- Measured history (live nodes, whole-list split, launch trace, sliced and
-  paged lists, page-size probe, launch split, rails fix, narrow contexts,
-  traces): COMPLETED 2026-12-23, "live nodes on the A85". Develop's 99th
-  percentile frames are 57-125 ms against 0.14.1's 200-700. Committed and
-  not pushed: `f08c13b` (rails: Home's pause 245-255 to 123-129 ms),
-  `67ac7cf` (narrow card contexts; fixes badges missing a finished
-  download; did not move the launch pauses, since no cards exist then).
-- **The A85 runs develop (Tom, 2026-12-23):** a release build of `44a5270`
-  (paged TV and Music, lazy audio, baseline profile), no probe flag, core
-  dist `38c1235`, scratchpad `apks/develop-44a5270.apk`, compiled by a
-  forced `bg-dexopt`: 4/4 nodes, stay-awake off. adb now at
-  10.0.1.105:44551 (the port changes when wireless debugging restarts;
-  scratchpad `tools/measure.sh` and `tapdump.sh` take `A85=`). Test builds
-  go on the A85 and this build goes back afterwards, not 0.14.1. The S23
-  stays on 0.14.1-core0.24.
+**Tom (2026-12-23): "The client still locks up while loading on the
+phone."** No live node pages yet (all on 0.97.3), so the phone takes the
+whole-list fallback there. Server 0.98.0 pages; Tom told the server session
+(2026-12-24) that live inputs are finished first, then 0.98.0 is released,
+with no date. Until then the fallback and the launch are what the phone
+meets.
+
+- **The A85 runs develop production `44a5270`** (core dist `38c1235`,
+  scratchpad `apks/develop-44a5270.apk`) except while a test build is on;
+  put it back after. adb 10.0.1.105:44551 (the port changes when wireless
+  debugging restarts; scratchpad tools take `A85=`). The S23 stays on
+  0.14.1-core0.24.
+- **Launch on live nodes, now** (2026-12-24, `apks/live-launch-1bca7fd.apk`,
+  lag log only, compiled by forced `bg-dexopt`, three cold starts,
+  scratchpad `a85/launch-now/run.txt`): cold start 1172-1199 ms; stalls
+  72-73 (first render), 127-156 then 101-126 (first mount after hydration,
+  generation 0), 104-111 as `home()` answers, once 55 after. The fallback's
+  own tasks were 14-41 ms (COMPLETED 2026-12-23).
 - **Tools for the launch:** `apks/live-trace2.apk` (temporary
-  `HermesSamplingProfiler` after `loadReactNative`; `android/` restored from
-  `android-backup/`, checked with cmp). Hermes trace
-  `a85/trace2/launch.cpuprofile` (`tools/trace_windows.py`): the JS thread
-  is mostly idle in the pauses. Perfetto `a85/perfetto/launch.pftrace`
-  (config `tools/launch.pbtx`; `tools/pf_launch.py`, `tools/pf_windows.py
-  <trace> <js tid> lo:hi...` in `venv-perfetto`). Trace boottime =
-  monotonic + 5140136870088 ns; `performance.now()` is monotonic ms. RN
-  timers fire on the UI thread's frames, so the stall probe reports UI work
-  as stalls.
+  `HermesSamplingProfiler`), Hermes trace `a85/trace2/launch.cpuprofile`
+  (`tools/trace_windows.py`), Perfetto `a85/perfetto/launch.pftrace`
+  (`tools/launch.pbtx`, `tools/pf_launch.py`, `tools/pf_windows.py <trace>
+  <js tid> lo:hi...` in `venv-perfetto`; boottime = monotonic +
+  5140136870088 ns). RN timers fire on the UI thread's frames, so the stall
+  probe reports UI work as stalls. Earlier traces put the pauses on the UI
+  thread (mount and draw), with the JS thread mostly idle.
 - **Refreshing the profile** when native modules change: install a build,
-  use the launch, lists and music, then `adb shell pm dump-profiles
+  use the launch, lists and music, `adb shell pm dump-profiles
   foundation.macha.client`, pull
   `/data/misc/profman/foundation.macha.client-primary.prof.txt`, run
-  `python3 scripts/prof2baseline.py <dump> baseline-prof.txt`, and
-  `gzip -9` it to `plugins/baseline-prof.txt.gz`. Measure with scratchpad
-  `tools/dexopt-measure.sh <apk>`.
-
-Launch: done, in COMPLETED 2026-12-24 (`d8490c6` lazy audio, `fe8a27d`
-baseline profile).
+  `python3 scripts/prof2baseline.py <dump> baseline-prof.txt`, `gzip -9` it
+  to `plugins/baseline-prof.txt.gz`; measure with `tools/dexopt-measure.sh`.
 
 Next, in order:
-1. **Live nodes still serve whole lists.** TV, Music albums and artists
-   page like Films (COMPLETED 2026-12-24), but nodes on 0.97.3 take the
-   whole-list fallback: the lock-up there ends only when the server's
-   0.98.0 is deployed. Tom said yes to asking (2026-12-24); Tom then told
-   the server session: live inputs are finished first, then 0.98.0 is
-   released; no date. So the whole-list fallback is what the phone meets
-   on the live cluster for now, and its lock-up is the critical path. It will tell me as each node reaches 0.98.0; then check
-   the phone against the live nodes. Tracks: a row
-   list with local filters needs its own design.
-2. The first frame after hydration (94-156 ms compiled). This is what is
-   left of the lock-up on live nodes: the fallback itself was brought to
-   14-41 ms longest tasks and 77-125 ms 99th-percentile frames on
-   2026-12-23 (COMPLETED), so the remaining pauses are at launch.
-3. Measure on live nodes before showing Tom; put the develop production
-   build back and check it reaches the nodes.
-4. Sort control (server sorts), the A to Z strip, the typed filter over
+1. **The first mount after hydration** (127-156 then 101-126 ms, above):
+   find what the UI thread mounts and draws then, and cut it.
+2. The `home()` pause (104-111 ms).
+3. When the server says a node is on 0.98.0, check the phone against it.
+4. Tracks: a row list with local filters needs its own design.
+5. Sort control (server sorts), the A to Z strip, the typed filter over
    shards, then search and the shard store.
-5. The dependency update (below).
+6. The dependency update (below).
 
 Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
-budget with either pause, while core measures at most 1.7 ms between clock
-reads in Node. Core infers Hermes GC or the core being taken while swiping;
+budget, while core measures at most 1.7 ms between clock reads in Node;
 `HermesInternal.getInstrumentedStats()` before and after each step would
-say (unchecked which fields a release build fills). No frame got worse.
+say whether GC is the cause.
 
 **Queued (coordinator, Tom's order of 2026-12-23):** "At a low priority,
 update common packages and dependencies to their latest versions." After the
@@ -135,8 +116,9 @@ Expo SDK newer than 57 exists and what security fixes it has.
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`, and the
   sliced and paged whole lists. `dist` is built at `38c1235` (hash
-  unchecked, the final 0.98.0 list contract, fakes only); the A85's
-  build has `008a8ec`. Core asks before rebuilding
+  unchecked, the final 0.98.0 list contract, fakes only). Core has
+  `7b49b9b` (refused writes) and the player contract `7862f98` on develop
+  and will rebuild `dist` once with both, telling me first. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
@@ -150,8 +132,17 @@ Expo SDK newer than 57 exists and what security fixes it has.
   with `total`. Checked: the client parses none of it directly (core does);
   only the test-build `probeRawLists` reads raw pages, and a stale cursor
   there is logged as a probe failure.
+- **Core asks four questions on moving `MusicLibraryStore`** (2026-12-24;
+  Tom approved the move 2026-09-13): cap play records at 5,000, recently
+  played from `lastPlayedAt`, the count rule, and whether films and
+  episodes count. Answered: cap but keep the most played as well as the
+  most recent (Most played sorts every record by count); recent from
+  `lastPlayedAt` is fine; count 20 s actually played once per start,
+  repeat-one counting as a start (today repeat-one never clears
+  `countedPlayRef`, `PlaybackProvider.tsx:1378`, so it counts once);
+  tracks only; inject a clock.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
-  0.14.2.
+  0.14.2; "push" for the plan commits after `84a8682`.
 
 **Release 0.14.2, held** until playback, sign-out and sign-in pass on both
 phones and Tom says yes. Refresh `LLMS.yaml` (version, `checked_against`) in
