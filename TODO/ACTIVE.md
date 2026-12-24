@@ -154,6 +154,14 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `macha.musicLibrary.v1.<clientId>` moves to the first named account; keep
   loading that prefix at hydration. In dist since `c1d820c` (hash
   `ba839732f590`, 2026-12-24); adopting it is queued after the launch work.
+- **Core takes the download list and queue** (Tom to core, 2026-12-24:
+  "Downloads only"; the web's read-ahead stays in the web client). Shape
+  proposed and answered by me the same day: its three readings of
+  `DownloadManager.ts` confirmed (record the fetched file; keep items
+  queued on a connection failure; one unbounded row); I call `resume()`
+  on session-ready and on AppState 'active'; Android cannot re-attach a
+  killed transfer; I pass the sweep the names under older client ids.
+  Nothing to adopt until core builds it.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2; "push" for the plan commits after `84a8682`.
 
