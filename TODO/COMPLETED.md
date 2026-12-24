@@ -32,6 +32,28 @@ Then develop production `44a5270` (core dist `38c1235`) went back on,
 compiled: 4 of 4 nodes, catalogue ready, live TV whole through the
 fallback (147 series), stay-awake off.
 
+## 2026-12-24: The Macha mark drawn from PNGs (`cf8fd94`)
+
+Gates: typecheck clean, 437/437 tests (also against core dist
+`ba839732f590`, built from core `c1d820c`).
+
+Perfetto on the A85 (scratchpad `a85/perfetto2/launch.pftrace`, live
+nodes, compiled): the first mount after hydration was one 155 ms frame,
+71 ms of it in `draw` and 67 in `Record View#draw()`, with 36
+`topSvgLayout` events and a 520x520 texture upload. The mark (`MachaLogo`:
+a 260 dp watermark in every `Screen`, 34 dp on Home) was an SVG with a mask,
+and react-native-svg composites a mask pixel by pixel on the UI thread.
+`src/ui/Logo.tsx` now draws `assets/images/macha-logo{,@2x,@3x}.png`
+(260/520/780 px, `rsvg-convert` from `assets/brand/macha-logo.svg`, the
+same artwork as the removed `src/ui/machaLogo.ts`; that file's removal
+went into plan commit `1961a82` by mistake).
+
+Three compiled cold starts each, before (`a85/launch-now/run.txt`) and
+after (`a85/pnglogo/run.txt`): cold start 1172-1199 to 1126-1166 ms; first
+render 72-73 to 62-64; after hydration 127-156 then 101-126 to 82-92 then
+52-68 (once none); `home()` 104-111 to 102-127 (unchanged, JS). Trace after
+(`a85/perfetto3`): that frame 58 ms, draw 13.
+
 ## 2026-12-24: launch on the A85, lazy audio and a baseline profile
 
 Gates at each commit: typecheck clean, 436/436 tests.

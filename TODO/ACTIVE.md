@@ -59,17 +59,16 @@ whole-list fallback there. Server 0.98.0 pages; Tom told the server session
 with no date. Until then the fallback and the launch are what the phone
 meets.
 
-- **The A85 runs develop production `44a5270`** (core dist `38c1235`,
-  scratchpad `apks/develop-44a5270.apk`) except while a test build is on;
-  put it back after. adb 10.0.1.105:44551 (the port changes when wireless
+- **The A85 runs the test build `apks/live-pnglogo.apk`** until step 1
+  below puts develop production `cf8fd94` back. adb 10.0.1.105:44551 (the port changes when wireless
   debugging restarts; scratchpad tools take `A85=`). The S23 stays on
   0.14.1-core0.24.
-- **Launch on live nodes, now** (2026-12-24, `apks/live-launch-1bca7fd.apk`,
-  lag log only, compiled by forced `bg-dexopt`, three cold starts,
-  scratchpad `a85/launch-now/run.txt`): cold start 1172-1199 ms; stalls
-  72-73 (first render), 127-156 then 101-126 (first mount after hydration,
-  generation 0), 104-111 as `home()` answers, once 55 after. The fallback's
-  own tasks were 14-41 ms (COMPLETED 2026-12-23).
+- **Launch on live nodes, now** (2026-12-24, after `cf8fd94`, three
+  compiled cold starts, scratchpad `a85/pnglogo/run.txt`): cold start
+  1126-1166 ms; stalls 62-64 (first render), 82-92 then 52-68 (first mount
+  after hydration), 102-127 as `home()` answers. Before the fix: COMPLETED
+  2026-12-24, "The Macha mark". The fallback's own tasks were 14-41 ms
+  (COMPLETED 2026-12-23).
 - **Tools for the launch:** `apks/live-trace2.apk` (temporary
   `HermesSamplingProfiler`), Hermes trace `a85/trace2/launch.cpuprofile`
   (`tools/trace_windows.py`), Perfetto `a85/perfetto/launch.pftrace`
@@ -86,19 +85,14 @@ meets.
   to `plugins/baseline-prof.txt.gz`; measure with `tools/dexopt-measure.sh`.
 
 Next, in order:
-1. **The first mount after hydration** (127-156 then 101-126 ms, above).
-   Perfetto (`a85/perfetto2/launch.pftrace`, offset 2626314756862,
-   `tools/pf_frame.py`, `tools/pf_state.py`): one 155 ms frame, 67 ms of it
-   running in `Record View#draw()`, with 36 `topSvgLayout` events. The
-   Macha mark (watermark at 260 dp on every screen, 34 dp on Home) is an
-   SVG with a mask, which react-native-svg composites per pixel on the UI
-   thread. Fix in the working tree, not committed: `src/ui/Logo.tsx` draws
-   PNGs (`assets/images/macha-logo{,@2x,@3x}.png`, rendered by
-   `rsvg-convert` from `assets/brand/macha-logo.svg`); `machaLogo.ts`
-   removed. Test build `apks/live-pnglogo.apk` (core dist `ba839732f590`)
-   is installed; measuring waits on the A85 being unlocked. Then check
-   whether the unmasked SVG icons still cost anything.
-2. The `home()` pause (104-111 ms).
+1. **Put develop production `cf8fd94` back on the A85** (building as
+   `apks/develop-cf8fd94.apk`, no probe flags, core dist `ba839732f590`),
+   compile it, check 4/4 nodes, then `svc power stayon false` (Tom
+   unlocked it for this measuring, 2026-12-24).
+2. The `home()` pause (102-127 ms, JS thread; core's call, handed to core
+   before), then the stalls after hydration that remain (82-92 then
+   52-68 ms: the UI thread sleeps for half of it, the JS thread runs 43).
+   Whether the unmasked SVG icons cost anything is unchecked.
 3. When the server says a node is on 0.98.0, check the phone against it.
 4. Tracks: a row list with local filters needs its own design.
 5. Sort control (server sorts), the A to Z strip, the typed filter over
