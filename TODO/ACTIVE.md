@@ -64,12 +64,14 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   not pushed: `f08c13b` (rails: Home's pause 245-255 to 123-129 ms),
   `67ac7cf` (narrow card contexts; fixes badges missing a finished
   download; did not move the launch pauses, since no cards exist then).
-- **The A85 runs develop (Tom, 2026-12-23):** a release build of `fe8a27d`
-  (lazy audio, baseline profile), no probe flag, core dist `008a8ec`,
-  versionCode 1401, scratchpad `apks/develop-fe8a27d.apk` (sha256
-  `e6dde71755c4...`), compiled by a forced `bg-dexopt`: cold start 1178 ms,
-  4/4 nodes. Test builds go on the A85 and this build goes back afterwards,
-  not 0.14.1. The S23 stays on 0.14.1-core0.24.
+- **The A85 runs develop (Tom, 2026-12-23):** a release build of `44a5270`
+  (paged TV and Music, lazy audio, baseline profile), no probe flag, core
+  dist `38c1235`, scratchpad `apks/develop-44a5270.apk`, compiled by a
+  forced `bg-dexopt`: 4/4 nodes, stay-awake off. adb now at
+  10.0.1.105:44551 (the port changes when wireless debugging restarts;
+  scratchpad `tools/measure.sh` and `tapdump.sh` take `A85=`). Test builds
+  go on the A85 and this build goes back afterwards, not 0.14.1. The S23
+  stays on 0.14.1-core0.24.
 - **Tools for the launch:** `apks/live-trace2.apk` (temporary
   `HermesSamplingProfiler` after `loadReactNative`; `android/` restored from
   `android-backup/`, checked with cmp). Hermes trace
@@ -167,8 +169,8 @@ A85 playback is mine now that it is on adb.
 
 ### Where things stand (checked 2026-12-17)
 
-- **`develop`** is ahead of origin by the commits since `3d1113c` (not
-  pushed), on the core link. **`main` is
+- **`develop`** was pushed to `84a8682` on Tom's word (2026-12-24); later
+  plan commits are local. It is on the core link. **`main` is
   `991a4c9`, tagged `0.14.1`**, on published core 0.22.0.
 - **Core on npm:** 0.24.0 (2026-12-02). Breaking for this client: stores keyed
   by account, `SessionRefusedError`, and 0.23.0's nullable `ByteUsage`.
@@ -188,6 +190,10 @@ A85 playback is mine now that it is on adb.
   loader, 4 foot. Citations must match its text (AGENTS.md).
 
 ### Decisions
+
+- **2026-12-24, Tom: push develop; ask the server session to deploy
+  0.98.0.** Pushed `01174f5..84a8682`. The server session holds the
+  deploy until 0.98.0 is released and Tom gives it his word directly.
 
 - **2026-12-23: screens reload on session readiness, not on access.** Every
   launch loaded each screen three times, and only the third reached the
