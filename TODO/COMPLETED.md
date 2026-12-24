@@ -8,6 +8,32 @@ Newest first.
 
 ---
 
+## 2026-12-24: TV, albums and artists paged like Films
+
+`e09ffaf` moved Films' paged loading into `src/ui/PagedLibrary.tsx`, now
+used by Films, TV, and Music's albums and artists; Music loads only
+Tracks whole. `44a5270` orders downloads by core's `orderedTitle` (its
+test fails on the old order) and adds `EXPO_PUBLIC_MACHA_FAKE_KINDS`.
+Gates: typecheck clean, 46 files, 437 tests.
+
+On the A85, test build `44a5270`, core dist `ead6523`, fake 50,000 of
+each of movie, show, album and artist at 300 ms a page, compiled. Each tab:
+opened, a shot at 1 s, 8 swipes, gfxinfo.
+
+tab, a shot at 1 s, 8 swipes, gfxinfo.
+
+| Screen | At 1 s | 8 swipes reached | Janky | 99th pct |
+|---|---|---|---|---|
+| TV | count and titles | 87 | 1.1% | 24 ms |
+| Albums | placeholders, tab still sliding | 119 | 0.8% | 23 ms |
+| Artists | count and titles | 119 | 0.1% | 16 ms |
+| Films (check) | count and titles | n/a | 0.9% | 20 ms |
+
+
+Then develop production `44a5270` (core dist `38c1235`) went back on,
+compiled: 4 of 4 nodes, catalogue ready, live TV whole through the
+fallback (147 series), stay-awake off.
+
 ## 2026-12-24: launch on the A85, lazy audio and a baseline profile
 
 Gates at each commit: typecheck clean, 436/436 tests.

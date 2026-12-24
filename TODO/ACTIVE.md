@@ -92,23 +92,11 @@ Launch: done, in COMPLETED 2026-12-24 (`d8490c6` lazy audio, `fe8a27d`
 baseline profile).
 
 Next, in order:
-1. **TV and Music onto the windowed grid: done on the A85 (2026-12-24),
-   test build `44a5270`, core dist `ead6523`, fake 50,000 of each of
-   movie, show, album, artist at 300 ms a page, compiled.** Each: open the
-   tab, a shot at 1 s, 8 swipes, gfxinfo.
-
-   | Screen | At 1 s | 8 swipes reached | Janky | 99th pct |
-   |---|---|---|---|---|
-   | TV | count and titles | 87 | 1.1% | 24 ms |
-   | Albums | placeholders, tab still sliding | 119 | 0.8% | 23 ms |
-   | Artists | count and titles | 119 | 0.1% | 16 ms |
-   | Films (check) | count and titles | n/a | 0.9% | 20 ms |
-
-   Move to COMPLETED once the production build is back on. **On live nodes
-   (0.97.3) these screens still take the whole-list fallback: the lock-up
-   there ends only when the server's 0.98.0 is deployed** (Tom's yes, via
-   the server session). Tracks: a row list with local filters needs its
-   own design.
+1. **Live nodes still serve whole lists.** TV, Music albums and artists
+   page like Films (COMPLETED 2026-12-24), but nodes on 0.97.3 take the
+   whole-list fallback: the lock-up there ends only when the server's
+   0.98.0 is deployed (Tom's yes, via the server session). Tracks: a row
+   list with local filters needs its own design.
 2. The first frame after hydration (94-156 ms compiled).
 3. Measure on live nodes before showing Tom; put the develop production
    build back and check it reaches the nodes.
