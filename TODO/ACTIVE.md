@@ -95,7 +95,11 @@ Next, in order:
 1. **Live nodes still serve whole lists.** TV, Music albums and artists
    page like Films (COMPLETED 2026-12-24), but nodes on 0.97.3 take the
    whole-list fallback: the lock-up there ends only when the server's
-   0.98.0 is deployed (Tom's yes, via the server session). Tracks: a row
+   0.98.0 is deployed. Tom said yes to asking (2026-12-24); the server
+   session answered that 0.98.0 is unreleased (its branch also holds
+   unfinished live inputs, release tests not run) and is asking Tom how
+   to get there. It will tell me as each node reaches 0.98.0; then check
+   the phone against the live nodes. Tracks: a row
    list with local filters needs its own design.
 2. The first frame after hydration (94-156 ms compiled).
 3. Measure on live nodes before showing Tom; put the develop production
@@ -247,6 +251,14 @@ A85 playback is mine now that it is on adb.
   per `createPlayer()`, imperative `attach`, no OS transport channel) go to
   core first. A mode switch pauses, as core `3d81053` does, and comes with the
   coordinator, not copied into the phone.
+  Core's proposal for the blockers, answered 2026-12-24 (core `7b49b9b`):
+  B, a player per request from the platform (the platform may hand back
+  the same track-player engine; the runtime stops, never destroys, it, and
+  stops the old engine before the new loads); a player may say it needs
+  no surface, so audio does not wait on `attach`; lock-screen commands map
+  to `setPaused`/`seek`/`stop` and the queue, nothing missing. At adoption,
+  pass `audioRemote`'s handlers through the root (today a module-level
+  holder).
 - **2026-12-22, Tom: cleartext stays allowed to any host.**
 
 - **2026-12-17: the Android app carries ISRG Root X2**
