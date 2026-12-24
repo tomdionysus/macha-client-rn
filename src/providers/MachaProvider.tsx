@@ -21,6 +21,7 @@ import {
   bootstrapEndpoints,
   configureMachaHost,
   subscribeConnectionState,
+  type CatalogueKind,
   type CatalogueListApi,
   type SessionIdentityChange,
   type TitleArticles,
@@ -88,16 +89,18 @@ const sessionLedger = new SessionLedger(clientStore);
 
 /**
  * A test build's stand-in for the cluster's lists: core's fake catalogue of
- * EXPO_PUBLIC_MACHA_FAKE_CATALOGUE films, each page answered
- * EXPO_PUBLIC_MACHA_FAKE_DELAY_MS late. Unset in a release, so the fake is
- * never loaded.
+ * EXPO_PUBLIC_MACHA_FAKE_CATALOGUE titles of each kind in
+ * EXPO_PUBLIC_MACHA_FAKE_KINDS (comma-separated, default films only), each
+ * page answered EXPO_PUBLIC_MACHA_FAKE_DELAY_MS late. Unset in a release, so
+ * the fake is never loaded.
  */
 function fakeLists(): CatalogueListApi | undefined {
   const count = Number(process.env.EXPO_PUBLIC_MACHA_FAKE_CATALOGUE ?? 0);
   if (!count) return undefined;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { FakeCatalogueLists } = require('@machafoundation/core/testing') as typeof import('@machafoundation/core/testing');
-  return slowLists(new FakeCatalogueLists(count), Number(process.env.EXPO_PUBLIC_MACHA_FAKE_DELAY_MS ?? 0));
+  const kinds = (process.env.EXPO_PUBLIC_MACHA_FAKE_KINDS ?? 'movie').split(',') as CatalogueKind[];
+  return slowLists(new FakeCatalogueLists(count, kinds), Number(process.env.EXPO_PUBLIC_MACHA_FAKE_DELAY_MS ?? 0));
 }
 
 /** Core's stores that belong to the signed-in account, not the device. */

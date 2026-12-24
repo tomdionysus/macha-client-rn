@@ -1,6 +1,7 @@
 import {
   compareIndexedTitles,
   isSearchable,
+  orderedTitle,
   searchCategoryOf,
   searchTerms,
   type SearchCategoryKey,
@@ -33,7 +34,7 @@ export class OfflineLibrary {
   private byKind(kind: MediaSummary['kind']): MediaSummary[] {
     return this.items()
       .filter((item) => item.kind === kind)
-      .sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
+      .sort((a, b) => compareIndexedTitles(orderedTitle(a), orderedTitle(b), this.articles()));
   }
 
   get isEmpty(): boolean {
@@ -77,7 +78,7 @@ export class OfflineLibrary {
         musicContext: context,
       });
     }
-    return [...albums.values()].sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
+    return [...albums.values()].sort((a, b) => compareIndexedTitles(orderedTitle(a), orderedTitle(b), this.articles()));
   }
 
   artists(): MediaSummary[] {
@@ -93,7 +94,7 @@ export class OfflineLibrary {
         mediaIds: [],
       });
     }
-    return [...artists.values()].sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
+    return [...artists.values()].sort((a, b) => compareIndexedTitles(orderedTitle(a), orderedTitle(b), this.articles()));
   }
 
   /** Series reconstructed from downloaded episodes, same principle as albums. */
@@ -110,7 +111,7 @@ export class OfflineLibrary {
         mediaIds: [],
       });
     }
-    return [...shows.values()].sort((a, b) => compareIndexedTitles(a.title, b.title, this.articles()));
+    return [...shows.values()].sort((a, b) => compareIndexedTitles(orderedTitle(a), orderedTitle(b), this.articles()));
   }
 
   home(): LibraryHome {
