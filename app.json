@@ -82,6 +82,7 @@
       ],
       "./plugins/withMachaNotificationIcon",
       "./plugins/withMachaTrustAnchors",
+      "./plugins/withMachaBaselineProfile",
       [
         "expo-secure-store",
         {
