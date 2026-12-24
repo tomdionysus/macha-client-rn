@@ -129,7 +129,9 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `WindowedList` with `window(start, count)`, `TimeSlices(now, yield,
   budgetMs=4)`, `FakeCatalogueLists` (`@machafoundation/core/testing`),
   pages with `offset`, `artworkUrls(ref, width?)`, `TitleArticles`, and the
-  sliced and paged whole lists. `dist` is built at `008a8ec`. Core asks before rebuilding
+  sliced and paged whole lists. `dist` is built at `0175651` (hash
+  `9cdc9890da2b`, the final 0.98.0 list contract, fakes only); the A85's
+  build has `008a8ec`. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
