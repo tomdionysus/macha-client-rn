@@ -92,7 +92,8 @@ type CacheOver = (source: ShardSource, pause: () => Promise<void>) => CatalogueS
 async function heldSource(lists: CatalogueListApi): Promise<ShardSource> {
   const index = await lists.shards();
   const held = new Map<string, Awaited<ReturnType<CatalogueListApi['shard']>>>();
-  for (const ref of index.shards) held.set(ref.id, await lists.shard(ref.id));
+  // A shard with no id holds nothing and is never fetched.
+  for (const ref of index.shards) if (ref.id !== null) held.set(ref.id, await lists.shard(ref.id));
   return { shards: async () => index, shard: async (id) => held.get(id)! };
 }
 
@@ -124,7 +125,12 @@ export async function probeLists(
 
   const source = await heldSource(lists);
   const index = await source.shards();
-  const first = await source.shard(index.shards[0]!.id);
+  const firstId = index.shards.find((ref) => ref.id !== null)?.id;
+  if (!firstId) {
+    host.log('macha-probe lists skipped: every shard is empty');
+    return;
+  }
+  const first = await source.shard(firstId);
 
   const text = JSON.stringify(first);
   let started = host.now();
