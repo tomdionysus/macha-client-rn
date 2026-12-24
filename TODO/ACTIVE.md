@@ -91,7 +91,7 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   rails 106-115 ms. A baseline profile (androidx.profileinstaller plus a
   `baseline-prof.txt`, by a config plugin since `android/` is generated)
   gets this on first launches; ART's background dexopt gets it on its
-  own only after days of use. Tom asked 2026-12-24.
+  own only after days of use. Tom: add it (Decisions, 2026-12-24).
 - **Uncommitted: lazy audio setup** (gates TSC-OK, 436/436): the eager
   `ensureAudioEngine()` is gone; `loadAudioTrack` sets the player up on
   the first play; `stopAudio` already skips a player never set up. Check a
@@ -102,8 +102,12 @@ Music only ever load whole. The "gate met" results were on the fake catalogue.
   when done.
 
 Next, in order:
-1. Test build with lazy audio: measure launch, check music playback,
-   commit. Then the baseline profile if Tom agrees, and the first frame
+1. Test build with lazy audio (`apks/live-lazyaudio.apk`, built): measure
+   launch, check music playback, commit. Then the baseline profile: capture
+   the A85's JIT profile after real use (`pm dump-profiles
+   --dump-classes-and-methods`), keep React Native, Fabric, Expo and our
+   classes, build, and measure a fresh install after one launch and a forced
+   `bg-dexopt` against the same procedure without it. Then the first frame
    after hydration (141-185 ms even compiled). Then a fresh production
    build of develop.
 2. Move TV and Music onto the windowed grid.
@@ -204,6 +208,12 @@ A85 playback is mine now that it is on adb.
 - 2026-12-23, Tom: the windowed grids use FlashList v2, at its defaults.
   On the A85 at 50,000 titles it met the 100 ms frame gate in both runs
   (99th percentile 20 ms); FlatList missed it once (125 ms).
+- **2026-12-24, Tom: ship a baseline profile** ("Add it"), by
+  `plugins/withMachaBaselineProfile.js` copying `plugins/baseline-prof.txt`
+  into the generated `android/app/src/main/`. Reason: a sideloaded APK runs
+  React Native's mounting and drawing interpreted until ART's background
+  dexopt; compiled, the first frame on the A85 took about 97 ms against
+  260-280. Measured on a fresh install before it is committed.
 - **2026-12-23, Tom: the list tests run on the A85, as a separate test
   build,** then 0.14.1 goes back on and is checked to reach the nodes.
   Tom wanted FlashList tested even though FlatList had met the gate.
