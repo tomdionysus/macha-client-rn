@@ -19,7 +19,6 @@ import {
 import { automaticStart, deviceQualityCeiling, offerAll, versionStart, versionUpdate } from '../playback/quality';
 import { belongsInContinueWatching, progressOf, type PlaybackChoice } from '../playback/resume';
 import {
-  ensureAudioEngine,
   loadAudioTrack,
   stopAudio,
   TrackPlayer,
@@ -1394,8 +1393,10 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   // The native audio player is the authority for music transport, including
   // changes from the notification, lock screen, headset or focus loss.
+  // The player itself is set up by the first load (`loadAudioTrack`): setting
+  // it up here started its service on the UI thread during launch (58 ms on
+  // the A85), and until a track is loaded there is nothing for it to control.
   useEffect(() => {
-    void ensureAudioEngine().catch(() => undefined);
     const subscriptions = [
       TrackPlayer.addEventListener(TrackEvent.PlaybackProgressUpdated, ({ position, duration, buffered }) => {
         if (engineRef.current !== 'audio') return;
