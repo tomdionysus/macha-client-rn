@@ -59,8 +59,11 @@ whole-list fallback there. Server 0.98.0 pages; Tom told the server session
 with no date. Until then the fallback and the launch are what the phone
 meets.
 
-- **The A85 runs the test build `apks/live-pnglogo.apk`** until step 1
-  below puts develop production `cf8fd94` back. adb 10.0.1.105:44551 (the port changes when wireless
+- **The A85 runs develop production `cf8fd94`** (2026-12-24, scratchpad
+  `apks/develop-cf8fd94.apk`, sha256 `c4e1ad92e2c9829d...`, core dist
+  `ba839732f590`, no probe flags, compiled by forced `bg-dexopt`): cold
+  start 1102 ms, 4/4 reachable, stay-awake off. Put it back after any test
+  build. adb 10.0.1.105:44551 (the port changes when wireless
   debugging restarts; scratchpad tools take `A85=`). The S23 stays on
   0.14.1-core0.24.
 - **Launch on live nodes, now** (2026-12-24, after `cf8fd94`, three
@@ -85,18 +88,16 @@ meets.
   to `plugins/baseline-prof.txt.gz`; measure with `tools/dexopt-measure.sh`.
 
 Next, in order:
-1. **Put develop production `cf8fd94` back on the A85** (building as
-   `apks/develop-cf8fd94.apk`, no probe flags, core dist `ba839732f590`),
-   compile it, check 4/4 nodes, then `svc power stayon false` (Tom
-   unlocked it for this measuring, 2026-12-24).
-2. The `home()` pause (102-127 ms, JS thread; core's call, handed to core
+1. The `home()` pause (102-127 ms, JS thread; core's call, handed to core
    before), then the stalls after hydration that remain (82-92 then
    52-68 ms: the UI thread sleeps for half of it, the JS thread runs 43).
    Whether the unmasked SVG icons cost anything is unchecked.
-3. When the server says a node is on 0.98.0, check the phone against it.
-4. Tracks: a row list with local filters needs its own design.
-5. Sort control (server sorts), the A to Z strip, the typed filter over
+2. When the server says a node is on 0.98.0, check the phone against it.
+3. Tracks: a row list with local filters needs its own design.
+4. Sort control (server sorts), the A to Z strip, the typed filter over
    shards, then search and the shard store.
+5. Adopt core's `MusicLibraryStore`/`MusicPlayCounter` and its
+   `DownloadStore`/`DownloadQueue` (below).
 6. The dependency update (below).
 
 Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
@@ -161,7 +162,14 @@ Expo SDK newer than 57 exists and what security fixes it has.
   queued on a connection failure; one unbounded row); I call `resume()`
   on session-ready and on AppState 'active'; Android cannot re-attach a
   killed transfer; I pass the sweep the names under older client ids.
-  Nothing to adopt until core builds it.
+  Built on core develop `e4111ab`, dist `73f0954d4e5a` (fakes only):
+  `new DownloadStore(clientId, storage, now)` (moves the v1 row; keep
+  loading it); `new DownloadQueue({ store, files, facts, sessions,
+  artworkUrls, capabilities, overrides, otherFiles, recordTransfer, now })`;
+  `files.fetch` must reject on a non-success status (ours saves any body
+  today); snapshot `{ records, active, live, held }`; bytes only in `live`;
+  `record.failure` kinds for me to word; `record.fileId`. Typecheck and
+  437/437 pass against that dist.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2; "push" for the plan commits after `84a8682`.
 
