@@ -268,6 +268,13 @@ A85 playback is mine now that it is on adb.
   to `setPaused`/`seek`/`stop` and the queue, nothing missing. At adoption,
   pass `audioRemote`'s handlers through the root (today a module-level
   holder).
+  Landed on core develop `7862f98` (2026-12-24, not in dist, fakes only;
+  guide `../macha-ts/docs/writing-a-player.md`): `Platform.playerFor(media)`
+  replaces `createPlayer()`, asked per request after the old engine is
+  stopped, same object per engine; `needsNoSurface: true` on audio;
+  `runtime.prepare(media, profile)` may call `playerFor` while another
+  title plays, so it must have no side effects (clear the notification in
+  the engine's `stop()`); a throw from it fails the request.
 - **2026-12-22, Tom: cleartext stays allowed to any host.**
 
 - **2026-12-17: the Android app carries ISRG Root X2**
