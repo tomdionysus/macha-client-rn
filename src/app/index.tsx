@@ -57,6 +57,9 @@ export default function HomeScreen() {
     [home.value],
   );
 
+  // Continue watching, Films, TV, Music: drawn one a frame from the top.
+  const drawn = useDrawnInTurn(home.value ? 4 : 0);
+
   const refresh = useCallback(() => {
     setResumable(continueWatching.list());
     home.refresh();
@@ -126,7 +129,7 @@ export default function HomeScreen() {
 
       {home.value ? (
         <>
-          {resumableShown.length > 0 ? (
+          {drawn > 0 && resumableShown.length > 0 ? (
             <MediaRow
               title="Continue watching"
               items={resumableShown}
@@ -135,31 +138,54 @@ export default function HomeScreen() {
               onRemove={removeResumable}
             />
           ) : null}
-          <MediaRow
-            title="Films"
-            items={rails?.movies ?? []}
-            onOpen={openMedia}
-            onSeeAll={() => router.navigate('/movies')}
-            emptyLabel={describeEmptyLibrary('films', problems).title}
-          />
-          <MediaRow
-            title="TV"
-            items={rails?.shows ?? []}
-            onOpen={openMedia}
-            onSeeAll={() => router.navigate('/shows')}
-            emptyLabel={describeEmptyLibrary('series', problems).title}
-          />
-          <MediaRow
-            title="Music"
-            items={rails?.albums ?? []}
-            onOpen={openMedia}
-            onSeeAll={() => router.navigate('/music')}
-            emptyLabel={describeEmptyLibrary('albums', problems).title}
-          />
+          {drawn > 1 ? (
+            <MediaRow
+              title="Films"
+              items={rails?.movies ?? []}
+              onOpen={openMedia}
+              onSeeAll={() => router.navigate('/movies')}
+              emptyLabel={describeEmptyLibrary('films', problems).title}
+            />
+          ) : null}
+          {drawn > 2 ? (
+            <MediaRow
+              title="TV"
+              items={rails?.shows ?? []}
+              onOpen={openMedia}
+              onSeeAll={() => router.navigate('/shows')}
+              emptyLabel={describeEmptyLibrary('series', problems).title}
+            />
+          ) : null}
+          {drawn > 3 ? (
+            <MediaRow
+              title="Music"
+              items={rails?.albums ?? []}
+              onOpen={openMedia}
+              onSeeAll={() => router.navigate('/music')}
+              emptyLabel={describeEmptyLibrary('albums', problems).title}
+            />
+          ) : null}
         </>
       ) : null}
     </Screen>
   );
+}
+
+/**
+ * How many of `total` sections to draw: two at once, then one more each frame.
+ * Building a rail's native views takes about 20 ms on the A85, so the rails
+ * together held Home's first answer for 70-80 ms. A section only ever appears
+ * below the ones drawn, so nothing on screen moves. Never counts back down, so
+ * a refresh redraws nothing in turn.
+ */
+function useDrawnInTurn(total: number): number {
+  const [drawn, setDrawn] = useState(2);
+  useEffect(() => {
+    if (total === 0 || drawn >= total) return;
+    const frame = requestAnimationFrame(() => setDrawn((count) => count + 1));
+    return () => cancelAnimationFrame(frame);
+  }, [drawn, total]);
+  return Math.min(drawn, total);
 }
 
 const styles = StyleSheet.create({
