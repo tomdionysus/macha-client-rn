@@ -53,8 +53,17 @@ export class DownloadStore {
     this.key = `${KEY_PREFIX}${clientId}`;
   }
 
+  private last?: { raw: string | null; file: DownloadFile };
+
+  /**
+   * Parsed again only when the stored text changes: every card reads this
+   * twice per render, and a parse each time cost Home about 60 ms on the A85.
+   * Core's `DownloadStore` does the same per row; this goes when it is adopted.
+   */
   private read(): DownloadFile {
-    return readValidatedJson(this.key, validFile) ?? EMPTY;
+    const raw = clientStore.getItem(this.key);
+    if (!this.last || this.last.raw !== raw) this.last = { raw, file: readValidatedJson(this.key, validFile) ?? EMPTY };
+    return this.last.file;
   }
 
   all(): DownloadRecord[] {
