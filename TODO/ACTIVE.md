@@ -59,20 +59,14 @@ whole-list fallback there. Server 0.98.0 pages; Tom told the server session
 with no date. Until then the fallback and the launch are what the phone
 meets.
 
-- **The A85 runs test builds** (now `apks/live-staged.apk`; before it `apks/live-homemarks.apk`) (2026-12-25,
-  Tom: "You can use the phone"; adb now by mDNS name
-  `adb-A85-SERIAL-1-AD8TWM._adb-tls-connect._tcp`, 10.0.1.105:41171;
-  stay-awake ON while measuring; `apks/live-hometrace.apk` is next).
-  "Anghammarad RN Mobile" will ask to borrow it for its mail app (it
-  installs only its own app); tell it when I am done. Afterwards put back develop production,
-  rebuilt from the current develop, and turn stay-awake off. Before that:
-  develop production `cf8fd94` (2026-12-24, scratchpad
-  `apks/develop-cf8fd94.apk`, sha256 `c4e1ad92e2c9829d...`, core dist
-  `ba839732f590`, no probe flags, compiled by forced `bg-dexopt`): cold
-  start 1102 ms, 4/4 reachable, stay-awake off. Put it back after any test
-  build. adb 10.0.1.105:44551 (the port changes when wireless
-  debugging restarts; scratchpad tools take `A85=`). The S23 stays on
-  0.14.1-core0.24.
+- **The A85 runs develop production `f9f5f30`** (2026-12-25, scratchpad
+  `apks/develop-f9f5f30.apk`, sha256 `e771fb43eed189e1...`, core dist
+  `9cdc30548ffb`, no probe flags, compiled by forced `bg-dexopt`): cold
+  start 1119 ms, 4/4 reachable, stay-awake off. Put it back after any test
+  build. adb by mDNS name `adb-A85-SERIAL-1-AD8TWM._adb-tls-connect._tcp`
+  (10.0.1.105:41171 today; the port moves when wireless debugging
+  restarts). Lent at times to "Anghammarad RN Mobile" (its own app only).
+  The S23 stays on 0.14.1-core0.24.
 - **Launch on live nodes, now** (2026-12-24, after `cf8fd94`, three
   compiled cold starts, scratchpad `a85/pnglogo/run.txt`): cold start
   1126-1166 ms; stalls 62-64 (first render), 82-92 then 52-68 (first mount
@@ -106,20 +100,16 @@ idle callback (core's), and whether any background work here can starve
 while a viewer plays. Nothing changed in code yet.
 
 Next, in order:
-1. **The Home pause: rails drawn one per frame (in hand).** Cause found
-   with a Hermes profile (`apks/live-hometrace.apk`; the profiler must be
-   enabled after `loadReactNative`, before it crashes on SoLoader): each
-   card read the download store twice and each read re-parsed the whole
-   row. Fixed in `4c43a54` (COMPLETED 2026-12-25): stall 102-111 ->
-   71-81 ms. The rest is Fabric building about 12 cards' views. Now:
-   `useDrawnInTurn` in `src/app/index.tsx` draws Continue watching and
-   Films at once, then TV and Music a frame each (lower rails only add
-   below, so nothing moves). Uncommitted; the working tree also holds the
-   temporary marks (`home-rails`, `home-commit ... drawn=`): the clean
-   version is scratchpad `index.staged.tsx`; commit that, never the marks.
-   Building and measuring `apks/live-staged.apk` (`tools/homepause.sh
-   <apk> <dir>`, results `a85/staged/`). Then the stalls after hydration
-   (62-69, 89-112, 63-89 ms), which the profile can split the same way.
+1. **The launch stalls before Home's answer** (62, 75-117, 70-93 ms on
+   `apks/live-staged.apk`). Home's answer itself is done (COMPLETED
+   2026-12-25, `4c43a54` and `f9f5f30`). Hermes profile
+   (`a85/hometrace/run*.cpuprofile`, `tools/trace_windows.py`): mostly
+   mounting the tree (`createNode`, `completeRoot`); one sample each run of
+   core's `loadCachedSession` reading the token synchronously through
+   `src/state/secureStorage.ts` (`SecureStore.getItem`, the keystore);
+   `MiniPlayer`'s `useCurrentAvailability`. The 10 ms profile cannot
+   split further: next, Perfetto with the RN systrace sections, or the
+   React profiler's commit timings.
 2. When the server says a node is on 0.98.0, check the phone against it.
 3. Tracks: a row list with local filters needs its own design.
 4. Sort control (server sorts), the A to Z strip, the typed filter over

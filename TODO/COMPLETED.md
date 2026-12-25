@@ -9,6 +9,16 @@ Newest first.
 ---
 
 
+## 2026-12-25: Home's rails drawn one per frame (`f9f5f30`)
+
+After `4c43a54` the rest of Home's answer was Fabric building about 12
+cards (about 20 ms a rail). `useDrawnInTurn` in `src/app/index.tsx` draws
+Continue watching and Films at once, then TV and Music a frame each; a
+rail only appears below those drawn. Gates: typecheck, 438/438. A85, live
+nodes, three compiled cold starts (`apks/live-staged.apk`): Films
+committed 33-35 ms after `home()` answers, the last rail 119-150 ms after;
+the stall at the answer 71-81 ms -> none over 50 ms twice, 52 ms once.
+
 ## 2026-12-25: Home's cards no longer re-parse the downloads row
 
 A Hermes sampling profile of Home's first answer on the A85 (live nodes,
