@@ -87,6 +87,10 @@ meets.
   `python3 scripts/prof2baseline.py <dump> baseline-prof.txt`, `gzip -9` it
   to `plugins/baseline-prof.txt.gz`; measure with `tools/dexopt-measure.sh`.
 
+**List slices wait for idle at most 100 ms** (`27d90a6`, core's request
+under law 2's new text). Unmeasured: run the 50,000-title fake on the A85
+when it is back.
+
 **Law 2's new text (2026-12-25, from the server's `48cfc014`, relayed by
 LDC as Tom's "Carry it as written")**: background work always has a share
 and an idle client gives it everything; "a gate that waits for the client to
@@ -99,9 +103,9 @@ Next, in order:
    before), then the stalls after hydration that remain (82-92 then
    52-68 ms: the UI thread sleeps for half of it, the JS thread runs 43).
    Whether the unmasked SVG icons cost anything is unchecked.
-   In progress (2026-12-25): temporary `home-rails` and `home-commit` marks
-   in `src/app/index.tsx` (uncommitted; remove before committing), test
-   build `apks/live-homemarks.apk`, to split the pause between core's
+   Parked (2026-12-25, Tom: the A85 "Not today"; it had dropped off adb):
+   temporary `home-rails` and `home-commit` marks, `git stash` "temporary
+   Home marks", test build `apks/live-homemarks.apk` (built, not run), to split the pause between core's
    `home()`, the rails' sorts of three whole lists (14 shown each) and the
    render. If the sorts dominate, Home should ask for the newest few, not
    whole lists.
@@ -182,7 +186,10 @@ Expo SDK newer than 57 exists and what security fixes it has.
   `files.fetch` must reject on a non-success status (ours saves any body
   today); snapshot `{ records, active, live, held }`; bytes only in `live`;
   `record.failure` kinds for me to word; `record.fileId`. Typecheck and
-  437/437 pass against that dist.
+  437/437 pass against that dist. Since then (core develop, fakes only):
+  a required `after(ms, run): () => void` (cancellable timer; a 429
+  `held: 'busy'` asks again each minute by itself) and `held: 'storage'`
+  when the device refuses a record (waits for resume, enqueue or retry).
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2; "push" for the plan commits after `84a8682`.
 
