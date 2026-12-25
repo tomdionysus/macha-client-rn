@@ -165,6 +165,13 @@ interface MachaContextValue extends MachaServices {
 
 /** Test builds that log the main thread's stalls and launch marks. */
 const LAG_LOG = process.env.EXPO_PUBLIC_MACHA_LAG_LOG === '1';
+/**
+ * The longest a list slice waits for the phone to be idle. Long enough that
+ * scrolling and touches, a frame or two each, come first; short enough that a
+ * sort on a busy phone still moves several times a second. A first value, to
+ * measure on the A85 against the 50,000-title fake.
+ */
+const SLICE_IDLE_TIMEOUT_MS = 100;
 
 const MachaContext = createContext<MachaContextValue | undefined>(undefined);
 
@@ -230,13 +237,14 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
   // Each slice gives way through an idle callback: touches, timers and React's
   // work run first, and unlike a timer it does not wait for the next frame
   // (on the A85 a typed find took 100 ms this way and 300 ms by timer, with
-  // no frame worse while scrolling).
+  // no frame worse while scrolling). The timeout keeps the work going while
+  // the phone stays busy: law 2 forbids background work waiting for quiet.
   const fake = useMemo(fakeLists, []);
   const slices = useMemo(
     () =>
       new TimeSlices(
         () => performance.now(),
-        () => new Promise<void>((resolve) => { requestIdleCallback(() => resolve()); }),
+        () => new Promise<void>((resolve) => { requestIdleCallback(() => resolve(), { timeout: SLICE_IDLE_TIMEOUT_MS }); }),
       ),
     [],
   );
@@ -357,7 +365,7 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
     const timeout: PauseKind = { name: 'timeout', pause: host.tick };
     const idle: PauseKind = {
       name: 'idle',
-      pause: () => new Promise<void>((resolve) => { requestIdleCallback(() => resolve()); }),
+      pause: () => new Promise<void>((resolve) => { requestIdleCallback(() => resolve(), { timeout: SLICE_IDLE_TIMEOUT_MS }); }),
     };
     const cache = (source: ShardSource, pause: () => Promise<void>) =>
       new CatalogueShardCache(source, new TimeSlices(host.now, pause));
