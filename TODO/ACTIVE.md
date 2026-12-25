@@ -92,6 +92,12 @@ Next, in order:
    before), then the stalls after hydration that remain (82-92 then
    52-68 ms: the UI thread sleeps for half of it, the JS thread runs 43).
    Whether the unmasked SVG icons cost anything is unchecked.
+   In progress (2026-12-25): temporary `home-rails` and `home-commit` marks
+   in `src/app/index.tsx` (uncommitted; remove before committing), test
+   build `apks/live-homemarks.apk`, to split the pause between core's
+   `home()`, the rails' sorts of three whole lists (14 shown each) and the
+   render. If the sorts dominate, Home should ask for the newest few, not
+   whole lists.
 2. When the server says a node is on 0.98.0, check the phone against it.
 3. Tracks: a row list with local filters needs its own design.
 4. Sort control (server sorts), the A to Z strip, the typed filter over
