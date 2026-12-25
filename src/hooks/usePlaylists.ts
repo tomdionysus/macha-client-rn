@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useMacha } from '../providers/MachaProvider';
-import type { Playlist } from '@machafoundation/core';
-import type { MusicLibraryView } from '../state/musicLibrary';
+import type { MusicLibraryView, Playlist } from '@machafoundation/core';
 
 /**
  * Playlists. The snapshot must be the array itself: calling `list()` beside a

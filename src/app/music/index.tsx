@@ -1,4 +1,4 @@
-import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, orderMediaInSlices } from '@machafoundation/core';
+import { DEFAULT_LIBRARY_SORT, LIBRARY_SORTS, orderByIds, orderMediaInSlices } from '@machafoundation/core';
 import { useRouter } from 'expo-router';
 import { albumLabel, playlistName } from '../../ui/labels';
 import { useCallback, useMemo, useState } from 'react';
@@ -7,7 +7,6 @@ import { newestCatalogueFirst } from '../../api/media';
 import { useAsync } from '../../hooks/useAsync';
 import { useMacha } from '../../providers/MachaProvider';
 import { usePlayback } from '../../providers/PlaybackProvider';
-import { orderByIds } from '../../state/musicLibrary';
 import type { MediaSummary } from '../../types';
 import { AddToPlaylistSheet } from '../../ui/AddToPlaylistSheet';
 import { DownloadButton } from '../../ui/DownloadButton';

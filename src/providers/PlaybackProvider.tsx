@@ -56,8 +56,7 @@ import { mayPlay, nextPlayablePosition } from '../playback/availability';
 import { observeSeek, seekBase, seekPlan, UNCACHED_SEEK_DEBOUNCE_MS, type SeekIntent } from '../playback/seekIntent';
 import { qualitySteppedDownText, tooSlowToPlay, tooSlowToPlayText, type EarlyStalls } from '../playback/tooSlow';
 import type { MediaApi } from '../api/media';
-import { playbackFailureCode, progressFor } from '@machafoundation/core';
-import { PLAY_COUNT_THRESHOLD_MS } from '../state/musicLibrary';
+import { MusicPlayCounter, playbackFailureCode, progressFor } from '@machafoundation/core';
 import type { MediaSummary } from '../types';
 import { useMacha } from './MachaProvider';
 
@@ -210,8 +209,17 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const orderRef = useRef<number[]>([]);
   const shuffleRef = useRef(false);
   const repeatRef = useRef<RepeatMode>('off');
-  /** Guards one play-count increment per started item. */
-  const countedPlayRef = useRef<string | undefined>(undefined);
+  // Core decides when a track has played enough to count: 20 s of actual
+  // playing, once per start. The store is the current account's, so the
+  // counter reaches it through a ref and outlives a sign-in.
+  const musicLibraryRef = useRef(musicLibrary);
+  musicLibraryRef.current = musicLibrary;
+  const playCounter = useMemo(
+    () => new MusicPlayCounter((item) => musicLibraryRef.current.recordPlay(item), () => performance.now()),
+    [],
+  );
+  /** Whether the audio engine is making sound, for the play counter's samples. */
+  const audioPlayingRef = useRef(false);
   const generationRef = useRef(0);
   /** Music runs on the native audio player for a real media session; video on expo-video. */
   const engineRef = useRef<'video' | 'audio'>('video');
@@ -335,6 +343,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     const session = sessionRef.current;
     sessionRef.current = undefined;
     mediaRef.current = undefined;
+    playCounter.stopped();
     checkpoint(positionRef.current, durationRef.current, true);
     player.pause();
     player.replace(null, true);
@@ -342,7 +351,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     engineRef.current = 'video';
     setState((current) => ({ ...IDLE, queue: current.queue, queueIndex: current.queueIndex }));
     await releaseSession(session);
-  }, [checkpoint, player, releaseSession]);
+  }, [checkpoint, player, playCounter, releaseSession]);
 
   /**
    * Loads one queue entry: closes the previous generation, negotiates a fresh
@@ -369,7 +378,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       if (!sameQueue || orderRef.current.length !== items.length) {
         orderRef.current = buildOrder(items.length, shuffleRef.current, index);
       }
-      countedPlayRef.current = undefined;
+      playCounter.started(media);
       versionRef.current = options.version;
       filesRef.current = undefined;
       stepsRef.current = [];
@@ -1300,12 +1309,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           bufferedMs,
         }));
         checkpoint(positionMs, durationMs || durationRef.current);
-        // One play count per started item.
-        const playing = mediaRef.current;
-        if (playing && positionMs >= PLAY_COUNT_THRESHOLD_MS && countedPlayRef.current !== playing.id) {
-          countedPlayRef.current = playing.id;
-          musicLibrary.recordPlay(playing.id);
-        }
+        playCounter.sample(player.playing);
       }),
       // expo-video's unduck restores the ducked volume (its `volume` setter also
       // sets `userVolume`), so halvings compound. Restore it ourselves;
@@ -1322,6 +1326,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         if (engineRef.current !== 'video') return;
         // A seek hold is not the viewer pausing.
         if (seekHoldRef.current) return;
+        playCounter.sample(isPlaying);
         setState((current) => ({ ...current, playing: isPlaying }));
       }),
       player.addListener('statusChange', ({ status, error }) => {
@@ -1376,7 +1381,9 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           continueWatching.update(progressFor(media, durationRef.current, durationRef.current));
         }
         if (repeatRef.current === 'one') {
-          // Repeat-one replays the same generation; no new session.
+          // Repeat-one replays the same generation; no new session. It is
+          // still a new start for the play count.
+          playCounter.started(media);
           player.currentTime = 0;
           player.play();
           return;
@@ -1389,7 +1396,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     return () => {
       for (const subscription of subscriptions) subscription.remove();
     };
-  }, [advanceBy, checkpoint, continueWatching, musicLibrary, player, stop]);
+  }, [advanceBy, checkpoint, continueWatching, playCounter, player, stop]);
 
   // The native audio player is the authority for music transport, including
   // changes from the notification, lock screen, headset or focus loss.
@@ -1418,14 +1425,12 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           bufferedMs: Math.max(0, Math.round((buffered ?? 0) * 1000)),
         }));
         checkpoint(positionMs, durationMs || durationRef.current);
-        const playing = mediaRef.current;
-        if (playing && positionMs >= PLAY_COUNT_THRESHOLD_MS && countedPlayRef.current !== playing.id) {
-          countedPlayRef.current = playing.id;
-          musicLibrary.recordPlay(playing.id);
-        }
+        playCounter.sample(audioPlayingRef.current);
       }),
       TrackPlayer.addEventListener(TrackEvent.PlaybackState, ({ state: trackState }) => {
         if (engineRef.current !== 'audio') return;
+        audioPlayingRef.current = trackState === TrackState.Playing;
+        playCounter.sample(audioPlayingRef.current);
         setState((current) => ({
           ...current,
           playing: trackState === TrackState.Playing,
@@ -1445,6 +1450,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
           continueWatching.update(progressFor(media, durationRef.current, durationRef.current));
         }
         if (repeatRef.current === 'one') {
+          playCounter.started(media);
           void TrackPlayer.seekTo(0).then(() => TrackPlayer.play());
           return;
         }
@@ -1456,7 +1462,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     return () => {
       for (const subscription of subscriptions) subscription.remove();
     };
-  }, [advanceBy, checkpoint, continueWatching, musicLibrary, stop]);
+  }, [advanceBy, checkpoint, continueWatching, playCounter, stop]);
 
   /**
    * Remote transport events (notification, lock screen, headset, Bluetooth).

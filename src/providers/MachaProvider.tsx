@@ -60,8 +60,7 @@ import {
   type WholeListStep,
 } from '../bench/listProbe';
 import { DownloadManager } from '../downloads/DownloadManager';
-import { MusicLibraryStore } from '../state/musicLibrary';
-import { PlaylistStore } from '@machafoundation/core';
+import { MusicLibraryStore, PlaylistStore } from '@machafoundation/core';
 import type { MediaSummary } from '../types';
 
 import { clientStore } from '../state/storage';
@@ -108,6 +107,7 @@ interface AccountStores {
   continueWatching: ContinueWatchingStore;
   queue: PlaybackQueueStore;
   playlists: PlaylistStore;
+  musicLibrary: MusicLibraryStore;
 }
 
 export interface MachaServices extends AccountStores {
@@ -116,7 +116,6 @@ export interface MachaServices extends AccountStores {
   media: MediaApi;
   playback: ClusterPlaybackApi;
   status: ClusterStatusRouter;
-  musicLibrary: MusicLibraryStore;
   users: ClusterUsersApi;
   downloads: DownloadStore;
   downloadManager: DownloadManager;
@@ -329,7 +328,6 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       media: mediaApi,
       playback: playbackApi,
       status: new ClusterStatusRouter(router, auth),
-      musicLibrary: new MusicLibraryStore(clientId || 'anonymous'),
       users: new ClusterUsersApi(router, auth),
       downloads,
       downloadManager: new DownloadManager(downloads, playbackApi, mediaApi, registry),
@@ -485,6 +483,8 @@ export function MachaProvider({ children }: { children: React.ReactNode }) {
       continueWatching: new ContinueWatchingStore(client, username),
       queue: new PlaybackQueueStore(client, username),
       playlists: new PlaylistStore(client, username),
+      // Unix time, not a duration clock: plays are ordered across launches.
+      musicLibrary: new MusicLibraryStore(client, username, clientStore, Date.now),
     };
     if (LAG_LOG) console.log(`macha-probe mark account-stores-built ms=${(performance.now() - buildStarted).toFixed(1)} at=${Math.round(buildStarted)}`);
     return stores;
