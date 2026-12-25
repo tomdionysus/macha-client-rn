@@ -8,6 +8,19 @@ Newest first.
 
 ---
 
+## 2026-12-25: The music library and play counts from core (`dd7aab1`)
+
+`MusicLibraryStore` and `MusicPlayCounter` are core's (core `7500eab`,
+answers to its four questions of 2026-12-24: keep the 200 most played and
+the 5,000 most recent, recent from `lastPlayedAt`, 20 s actually played
+once per start with repeat-one a new start, tracks only, an injected
+clock). The store is built with the other account stores, with the client
+store and `Date.now`; the counter samples on each time update and
+play-state change of both engines. The client's `src/state/musicLibrary.ts`
+is gone. Typecheck and 437/437 tests against core dist `9cdc30548ffb`. Not
+yet run on a device (the A85 was off adb). A named account takes over the
+old row on first read; an anonymous session's is left unread.
+
 ## 2026-12-24: TV, albums and artists paged like Films
 
 `e09ffaf` moved Films' paged loading into `src/ui/PagedLibrary.tsx`, now

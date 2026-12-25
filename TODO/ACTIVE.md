@@ -113,8 +113,9 @@ Next, in order:
 3. Tracks: a row list with local filters needs its own design.
 4. Sort control (server sorts), the A to Z strip, the typed filter over
    shards, then search and the shard store.
-5. Adopt core's `MusicLibraryStore`/`MusicPlayCounter` and its
-   `DownloadStore`/`DownloadQueue` (below).
+5. Adopt core's `DownloadStore`/`DownloadQueue` (below). The music library
+   is adopted (`dd7aab1`); a device check of a counted play waits for the
+   A85.
 6. The dependency update (below).
 
 Optional, cheap in a later test build: slices run 9-29 ms against the 4 ms
@@ -154,24 +155,6 @@ Expo SDK newer than 57 exists and what security fixes it has.
   with `total`. Checked: the client parses none of it directly (core does);
   only the test-build `probeRawLists` reads raw pages, and a stale cursor
   there is logged as a probe failure.
-- **Core asks four questions on moving `MusicLibraryStore`** (2026-12-24;
-  Tom approved the move 2026-09-13): cap play records at 5,000, recently
-  played from `lastPlayedAt`, the count rule, and whether films and
-  episodes count. Answered: cap but keep the most played as well as the
-  most recent (Most played sorts every record by count); recent from
-  `lastPlayedAt` is fine; count 20 s actually played once per start,
-  repeat-one counting as a start (today repeat-one never clears
-  `countedPlayRef`, `PlaybackProvider.tsx:1378`, so it counts once);
-  tracks only; inject a clock.
-  Landed on core develop `7500eab` (not in dist, fakes only): `new
-  MusicLibraryStore(clientId, account, storage, now)`, rebuilt per account;
-  `recordPlay({ id, kind })` counts tracks only; `new
-  MusicPlayCounter(record, now)` replaces `countedPlayRef`: `started(item)`
-  on every start and on repeat-one's restart, `sample(isPlaying)` on each
-  time update and play-state change, `stopped()` on giving up. The old row
-  `macha.musicLibrary.v1.<clientId>` moves to the first named account; keep
-  loading that prefix at hydration. In dist since `c1d820c` (hash
-  `ba839732f590`, 2026-12-24); adopting it is queued after the launch work.
 - **Core takes the download list and queue** (Tom to core, 2026-12-24:
   "Downloads only"; the web's read-ahead stays in the web client). Shape
   proposed and answered by me the same day: its three readings of
