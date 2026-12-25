@@ -196,7 +196,8 @@ Expo SDK newer than 57 exists and what security fixes it has.
   host into `http://host:7438` (README "On first launch"). The server's
   proposal: https for a bare DNS name; http on 7438 kept for IPs, `.local`,
   an explicit `http://` or an explicit port. Change nothing until Tom
-  decides (the server puts it to him).
+  decides (the server puts it to him). Since 2026-12-25 (LDC) 7438 is
+  LAN only on the live nodes, so a typed bare name fails off the LAN.
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
   0.14.2; "push" for the commits after `84a8682` (to `c3a169f` and on).
 
