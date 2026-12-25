@@ -8,8 +8,8 @@ Ranked P1 (do next) down to P3. There is no P0. **An inherited claim is not
 evidence**: where a peer's claim was checked against source or a device, it
 says so; where it was taken on trust, it says that too.
 
-**Last rationalised 2026-12-23.** Everything finished is in COMPLETED under
-its date; the newest entry is the windowed lists on the A85 (2026-12-23).
+**Last rationalised 2026-12-25.** Everything finished is in COMPLETED under
+its date; the newest entry is the music library from core (2026-12-25).
 
 ---
 
@@ -62,7 +62,9 @@ meets.
 - **The A85 runs the test build `apks/live-homemarks.apk`** (2026-12-25,
   Tom: "You can use the phone"; adb now by mDNS name
   `adb-A85-SERIAL-1-AD8TWM._adb-tls-connect._tcp`, 10.0.1.105:41625;
-  stay-awake ON while measuring). Afterwards put back develop production,
+  stay-awake ON while measuring; `apks/live-hometrace.apk` is next).
+  "Anghammarad RN Mobile" will ask to borrow it for its mail app (it
+  installs only its own app); tell it when I am done. Afterwards put back develop production,
   rebuilt from the current develop, and turn stay-awake off. Before that:
   develop production `cf8fd94` (2026-12-24, scratchpad
   `apks/develop-cf8fd94.apk`, sha256 `c4e1ad92e2c9829d...`, core dist
@@ -153,7 +155,9 @@ Expo SDK newer than 57 exists and what security fixes it has.
   sliced and paged whole lists. `dist` is
   now built from `c1d820c` (hash `ba839732f590`, 2026-12-24): adds the
   `refused` kind, the player contract (`Platform.playerFor`), and
-  `MusicLibraryStore`; typecheck and 437/437 tests pass against it. Core asks before rebuilding
+  `MusicLibraryStore`; typecheck and 437/437 tests pass against it.
+  Since then dist `9cdc30548ffb` (core develop `a5bb7b9`, unchanged at
+  `530a59b`), also 437/437. Core asks before rebuilding
   `dist`; tell it before a build of ours. Its asks: no `find(kind, '')` for
   a blank filter (use the windowed list); keep the 4 ms budget. It cannot split one shard's
   `JSON.parse` (6.6 ms on the A85, within budget).
@@ -185,8 +189,16 @@ Expo SDK newer than 57 exists and what security fixes it has.
   a required `after(ms, run): () => void` (cancellable timer; a 429
   `held: 'busy'` asks again each minute by itself) and `held: 'storage'`
   when the device refuses a record (waits for resume, enqueue or retry).
+- **Tom, via the server (2026-12-25): the default for a typed bare host.**
+  Tom ordered a default-deny firewall for the live nodes, and the server
+  proposes closing 7438 (plain-HTTP API) from outside. The only thing it
+  breaks here is `src/api/http.ts` `coerceEndpointUrl`, which turns a bare
+  host into `http://host:7438` (README "On first launch"). The server's
+  proposal: https for a bare DNS name; http on 7438 kept for IPs, `.local`,
+  an explicit `http://` or an explicit port. Change nothing until Tom
+  decides (the server puts it to him).
 - **Tom:** S23 sign-in; sign-out and sign-in on both phones; his yes for
-  0.14.2; "push" for the plan commits after `84a8682`.
+  0.14.2; "push" for the commits after `84a8682` (to `c3a169f` and on).
 
 **Release 0.14.2, held** until playback, sign-out and sign-in pass on both
 phones and Tom says yes. Refresh `LLMS.yaml` (version, `checked_against`) in
