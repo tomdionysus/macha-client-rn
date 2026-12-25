@@ -98,15 +98,23 @@ preloaded or embedded.
    used work-conservingly only while an independent control submission credit
    and a bounded completion path remain available.
 2. **Thou Shalt Not Make The Viewer Wait.** Playback startup, reads, seeks, and
-   the control work required to serve them have overwhelming priority. No ingest
-   throughput improvement is acceptable if it introduces viewer-visible delay,
-   buffering, starvation, or latency spikes.
+   the control work required to serve them have priority over everything but
+   control, to a point. Maintenance and background work must happen: a share of
+   the client's CPU (both its JavaScript and UI threads), bandwidth, memory and
+   time is always reserved for it, an idle client gives it all of them, and its
+   share rises as its backlog grows, up to a bound, whatever the viewer is
+   doing. The loader has a reserved share of its own. Within what is left the
+   viewer comes first, and loader and background work may cost a viewer no more
+   than their shares. The shares are options with documented defaults, not part
+   of the law; none of them may be zero.
 3. **Thou Shalt Not Make The Ingester/Loader Wait, Unless It Would Make The
    Viewer Wait.** In the absence of viewer contention, ingest must use the
    available spool, storage, network, CPU, and publication capacity. It may be
    paced for hard capacity, durability, bounded-memory, fairness, or genuine
    downstream throughput limits, but not by an artificial quiet period or the
-   mere existence of another open writer.
+   mere existence of another open writer. Loader work yields to a viewer
+   rather than negotiating with one, down to its reserved share and no
+   further.
 
 4. **Thou Shalt Not Shoot Thyself In The Foot.** No operation, code path or
    subsystem may leave the node, or the client, in a state it cannot recover
@@ -138,8 +146,20 @@ control > viewer >> loader > speculative
 
 Capacity is work-conserving where safe, but a lower class may have only a
 bounded amount of non-pre-emptible work outstanding when a higher class arrives.
-The non-zero loader share must still prove continued progress under sustained
-viewing.
+The loader's share and the background share must each prove continued progress
+under sustained viewing, for every kind of work in the class. A gate that waits
+for the client to be quiet breaks this.
+
+On the client, the loader is the work the user asked for that need not finish
+first: downloads and their queue. **Speculative**, or background, work is
+everything nobody is waiting for. It comes last but it must happen: none of it
+is switched off or starved because the client is busy (law 2). Here it is the
+catalogue's background reads (shard refreshes and the yielding slices that fold
+and sort them), artwork fetches off screen and the image cache's pruning, the
+sweep of files left by older client ids, saving playback progress and play
+counts, and diagnostics. A download left queued with a node reachable, a stale catalogue
+shard, an orphaned file and progress not yet saved are all owed progress
+(law 4).
 
 ## Non-bypassable end-to-end invariant
 
@@ -178,6 +198,9 @@ Any material client change should be reviewed against these questions:
   caching, read-ahead or presentation work?
 - Can a route/render lifecycle accidentally acquire or destroy playback
   resources?
+- Can any loader or background work be switched off, given a zero share or
+  starved because the client is busy? Does an idle client give background work
+  everything, and does its share rise with its backlog? (Laws 2 and 4.)
 - Is any retry, queue, buffer, cache, recovery loop or in-flight generation
   unbounded?
 - Is polling being introduced where an event or owned state transition exists?

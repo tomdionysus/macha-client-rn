@@ -87,6 +87,13 @@ meets.
   `python3 scripts/prof2baseline.py <dump> baseline-prof.txt`, `gzip -9` it
   to `plugins/baseline-prof.txt.gz`; measure with `tools/dexopt-measure.sh`.
 
+**Law 2's new text (2026-12-25, from the server's `48cfc014`, relayed by
+LDC as Tom's "Carry it as written")**: background work always has a share
+and an idle client gives it everything; "a gate that waits for the client to
+be quiet breaks this". To check against it: the catalogue slices pause by
+idle callback (core's), and whether any background work here can starve
+while a viewer plays. Nothing changed in code yet.
+
 Next, in order:
 1. The `home()` pause (102-127 ms, JS thread; core's call, handed to core
    before), then the stalls after hydration that remain (82-92 then
