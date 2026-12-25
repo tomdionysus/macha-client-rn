@@ -59,7 +59,12 @@ whole-list fallback there. Server 0.98.0 pages; Tom told the server session
 with no date. Until then the fallback and the launch are what the phone
 meets.
 
-- **The A85 runs develop production `cf8fd94`** (2026-12-24, scratchpad
+- **The A85 runs the test build `apks/live-homemarks.apk`** (2026-12-25,
+  Tom: "You can use the phone"; adb now by mDNS name
+  `adb-A85-SERIAL-1-AD8TWM._adb-tls-connect._tcp`, 10.0.1.105:41625;
+  stay-awake ON while measuring). Afterwards put back develop production,
+  rebuilt from the current develop, and turn stay-awake off. Before that:
+  develop production `cf8fd94` (2026-12-24, scratchpad
   `apks/develop-cf8fd94.apk`, sha256 `c4e1ad92e2c9829d...`, core dist
   `ba839732f590`, no probe flags, compiled by forced `bg-dexopt`): cold
   start 1102 ms, 4/4 reachable, stay-awake off. Put it back after any test
@@ -99,16 +104,17 @@ idle callback (core's), and whether any background work here can starve
 while a viewer plays. Nothing changed in code yet.
 
 Next, in order:
-1. The `home()` pause (102-127 ms, JS thread; core's call, handed to core
-   before), then the stalls after hydration that remain (82-92 then
-   52-68 ms: the UI thread sleeps for half of it, the JS thread runs 43).
-   Whether the unmasked SVG icons cost anything is unchecked.
-   Parked (2026-12-25, Tom: the A85 "Not today"; it had dropped off adb):
-   temporary `home-rails` and `home-commit` marks, `git stash` "temporary
-   Home marks", test build `apks/live-homemarks.apk` (built, not run), to split the pause between core's
-   `home()`, the rails' sorts of three whole lists (14 shown each) and the
-   render. If the sorts dominate, Home should ask for the newest few, not
-   whole lists.
+1. **The Home pause is the rails' render, not core** (measured 2026-12-25,
+   `apks/live-homemarks.apk`, scratchpad `a85/homemarks.txt`; marks in
+   `git stash` "temporary Home marks"). From `home()` resolving: the three
+   rail sorts (671 films, 147 shows, 787 albums) take 9.6 ms, then React
+   renders and commits the rails in about 90 ms; the stall is 104-111 ms in
+   all three runs. About 12 cards are drawn (each rail draws what fits plus
+   one), so about 7 ms a card: look in `src/ui/MediaCard.tsx` (a memo
+   card with `useRouter`, `useUnavailable` per card) for the cost, and
+   consider drawing the rails one per frame. Then the stalls after
+   hydration (82-92, then 52-68 ms). Whether the unmasked SVG icons cost
+   anything is unchecked.
 2. When the server says a node is on 0.98.0, check the phone against it.
 3. Tracks: a row list with local filters needs its own design.
 4. Sort control (server sorts), the A to Z strip, the typed filter over
