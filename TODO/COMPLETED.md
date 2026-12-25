@@ -8,6 +8,21 @@ Newest first.
 
 ---
 
+
+## 2026-12-25: Home's cards no longer re-parse the downloads row
+
+A Hermes sampling profile of Home's first answer on the A85 (live nodes,
+`apks/live-hometrace.apk`) put most samples of the 102 ms stall in
+`JSON.parse` under `useHasLocalCopy`: every card read `DownloadStore`
+twice (badge and greying) and each read parsed the whole row. The store
+now keeps the parsed row and re-parses only when the stored text changes
+(`4c43a54`, as core's `DownloadStore` does with `ParsedRow`; goes when
+core's store is adopted). Test `src/state/downloads.test.ts` fails on the
+old code. Gates: typecheck, 438/438. A85, three compiled cold starts:
+`home()` to the rails' commit 104 -> 67-76 ms; stall 102-111 -> 71-81 ms.
+Profiler note: `HermesSamplingProfiler.enable()` must follow
+`loadReactNative(this)` in `MainApplication`, or the app crashes at start.
+
 ## 2026-12-25: The music library and play counts from core (`dd7aab1`)
 
 `MusicLibraryStore` and `MusicPlayCounter` are core's (core `7500eab`,

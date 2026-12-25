@@ -59,9 +59,9 @@ whole-list fallback there. Server 0.98.0 pages; Tom told the server session
 with no date. Until then the fallback and the launch are what the phone
 meets.
 
-- **The A85 runs the test build `apks/live-homemarks.apk`** (2026-12-25,
+- **The A85 runs test builds** (now `apks/live-staged.apk`; before it `apks/live-homemarks.apk`) (2026-12-25,
   Tom: "You can use the phone"; adb now by mDNS name
-  `adb-A85-SERIAL-1-AD8TWM._adb-tls-connect._tcp`, 10.0.1.105:41625;
+  `adb-A85-SERIAL-1-AD8TWM._adb-tls-connect._tcp`, 10.0.1.105:41171;
   stay-awake ON while measuring; `apks/live-hometrace.apk` is next).
   "Anghammarad RN Mobile" will ask to borrow it for its mail app (it
   installs only its own app); tell it when I am done. Afterwards put back develop production,
@@ -106,23 +106,20 @@ idle callback (core's), and whether any background work here can starve
 while a viewer plays. Nothing changed in code yet.
 
 Next, in order:
-1. **The Home pause is the rails' render, not core** (measured 2026-12-25,
-   `apks/live-homemarks.apk`, scratchpad `a85/homemarks.txt`; marks in
-   `git stash` "temporary Home marks"). From `home()` resolving: the three
-   rail sorts (671 films, 147 shows, 787 albums) take 9.6 ms, then React
-   renders and commits the rails in about 90 ms; the stall is 104-111 ms in
-   all three runs. About 12 cards are drawn (each rail draws what fits plus
-   one), so about 7 ms a card: look in `src/ui/MediaCard.tsx` (a memo
-   card with `useRouter`, `useUnavailable` per card) for the cost, and
-   consider drawing the rails one per frame. Perfetto (`a85/perfetto4`,
-   OFF 39548709992125, JS tid 883): the JS thread ran 115 ms of the
-   window, the UI thread 47; no slices inside. Building
-   `apks/live-hometrace.apk` (Hermes sampling profiler, unminified, marks
-   reapplied from the stash: `src/app/index.tsx` is modified, do not commit
-   it; `android/` files restore from `android-backup/` when the build
-   ends) to split React's render from Fabric's layout and text measuring. Then the stalls after
-   hydration (82-92, then 52-68 ms). Whether the unmasked SVG icons cost
-   anything is unchecked.
+1. **The Home pause: rails drawn one per frame (in hand).** Cause found
+   with a Hermes profile (`apks/live-hometrace.apk`; the profiler must be
+   enabled after `loadReactNative`, before it crashes on SoLoader): each
+   card read the download store twice and each read re-parsed the whole
+   row. Fixed in `4c43a54` (COMPLETED 2026-12-25): stall 102-111 ->
+   71-81 ms. The rest is Fabric building about 12 cards' views. Now:
+   `useDrawnInTurn` in `src/app/index.tsx` draws Continue watching and
+   Films at once, then TV and Music a frame each (lower rails only add
+   below, so nothing moves). Uncommitted; the working tree also holds the
+   temporary marks (`home-rails`, `home-commit ... drawn=`): the clean
+   version is scratchpad `index.staged.tsx`; commit that, never the marks.
+   Building and measuring `apks/live-staged.apk` (`tools/homepause.sh
+   <apk> <dir>`, results `a85/staged/`). Then the stalls after hydration
+   (62-69, 89-112, 63-89 ms), which the profile can split the same way.
 2. When the server says a node is on 0.98.0, check the phone against it.
 3. Tracks: a row list with local filters needs its own design.
 4. Sort control (server sorts), the A to Z strip, the typed filter over
