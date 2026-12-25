@@ -112,7 +112,13 @@ Next, in order:
    all three runs. About 12 cards are drawn (each rail draws what fits plus
    one), so about 7 ms a card: look in `src/ui/MediaCard.tsx` (a memo
    card with `useRouter`, `useUnavailable` per card) for the cost, and
-   consider drawing the rails one per frame. Then the stalls after
+   consider drawing the rails one per frame. Perfetto (`a85/perfetto4`,
+   OFF 39548709992125, JS tid 883): the JS thread ran 115 ms of the
+   window, the UI thread 47; no slices inside. Building
+   `apks/live-hometrace.apk` (Hermes sampling profiler, unminified, marks
+   reapplied from the stash: `src/app/index.tsx` is modified, do not commit
+   it; `android/` files restore from `android-backup/` when the build
+   ends) to split React's render from Fabric's layout and text measuring. Then the stalls after
    hydration (82-92, then 52-68 ms). Whether the unmasked SVG icons cost
    anything is unchecked.
 2. When the server says a node is on 0.98.0, check the phone against it.
